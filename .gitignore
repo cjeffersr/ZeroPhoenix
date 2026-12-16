@@ -4,3 +4,6 @@ zerophoenix
 *.snap
 *.o
 *.dSYM/
+export/
+xcuserdata/
+*.xcuserstate
