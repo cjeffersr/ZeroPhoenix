@@ -1,0 +1,1851 @@
+import AppKit
+import Foundation
+import SwiftUI
+
+enum ZpxCategory: String, CaseIterable, Identifiable {
+    case ai = "AI Assist"
+    case cpg = "Code & Graph"
+    case security = "Security & Crypto"
+    case disasm = "Binary & Ghidra"
+    case cdt = "Eclipse CDT / Codan"
+    case ios = "Apple iOS & Activation"
+    case omni = "OmniDiag & Rescue"
+    case usb = "USB & Hardware Bus"
+    case forensics = "Forensics & MVT"
+    case vroot = "VirtualRoot & PTY"
+    case system = "Audit & Telemetry"
+
+    var id: String { rawValue }
+
+    var icon: String {
+        switch self {
+        case .ai: return "sparkles"
+        case .cpg: return "point.3.connected.trianglepath.dotted"
+        case .security: return "shield.lefthalf.filled"
+        case .disasm: return "cpu"
+        case .cdt: return "curlybraces.square"
+        case .ios: return "iphone.gen3"
+        case .omni: return "wrench.and.screwdriver.fill"
+        case .usb: return "cable.connector"
+        case .forensics: return "magnifyingglass.circle"
+        case .vroot: return "terminal"
+        case .system: return "gauge.with.dots.needle.33percent"
+        }
+    }
+
+    var summary: String {
+        switch self {
+        case .ai: return "Autonomous multi-step analysis & output triage via local OpenAI-compatible LLM"
+        case .cpg: return "Code Property Graph ingestion, callers, impact, reachability & module cuts"
+        case .security: return "Secret scanning, dangerous C sinks, entropy, binary mitigations & crypto"
+        case .disasm: return "x86/x86-64 disassembly, syscalls, Mach-O/ELF/PE & Ghidra headless"
+        case .cdt: return "C/C++ preprocessing, symbol indexing & Codan static analysis"
+        case .ios: return "Live iOS activation, pairing, device info, battery, apps & plist parsers"
+        case .omni: return "OmniRescueCpp v4.1.0 hardware/firmware rescue, ISP, Firehose, PIT & ADB/Fastboot"
+        case .usb: return "macOS/Linux USB bus enumeration, allowlist policy & tool detection"
+        case .forensics: return "MVT ingestion, stalkerware/domain IOCs, DEX inspection & Android kits"
+        case .vroot: return "Copy-on-write virtual overlay filesystem & brokered PTY shell execution"
+        case .system: return "PropertyBroker authorization audit trail & RED latency telemetry"
+        }
+    }
+}
+
+enum ZpxBackend: Hashable {
+    case zerophoenix
+    case omnirescue
+    case adb
+    case fastboot
+}
+
+enum ZpxArg1PickerMode {
+    case none
+    case directory
+    case file
+}
+
+struct ZpxToolSpec: Identifiable, Hashable {
+    let id: String
+    let category: ZpxCategory
+    let backend: ZpxBackend
+    let title: String
+    let toolName: String
+    let actionFlow: String
+    let expectedOutcome: String
+    let prereqs: String?
+    let arg1Label: String
+    let arg1Placeholder: String
+    let arg2Label: String?
+    let arg2Placeholder: String?
+    let defaultArg1: String
+    let defaultArg2: String
+    let pickerMode: ZpxArg1PickerMode
+}
+
+let kZpxTools: [ZpxToolSpec] = [
+    // =========================================================================
+    // 1. AI Assist
+    // =========================================================================
+    ZpxToolSpec(
+        id: "auto", category: .ai, backend: .zerophoenix, title: "Autonomous Local LLM Goal",
+        toolName: "auto",
+        actionFlow: "Sends goal + repo map to LLM → LLM calls ZeroPhoenix tools in a loop",
+        expectedOutcome: "Returns step count, tool call count, and synthesized final report",
+        prereqs: "Requires local LLM server (Ollama :11434, llama.cpp :8080, or MLX :1234)",
+        arg1Label: "Goal / Prompt", arg1Placeholder: "Audit this repo for security hotspots",
+        arg2Label: nil, arg2Placeholder: nil,
+        defaultArg1: "Summarize the ingested codebase hotspots and security findings.", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 2. Code & Graph (21 tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "cpg.ingest_dir", category: .cpg, backend: .zerophoenix, title: "Ingest Directory",
+        toolName: "cpg.ingest_dir",
+        actionFlow: "Walks directory → parses C/C++/Swift/Python/JS symbols & call edges",
+        expectedOutcome: "Saves CPG snapshot to state file; outputs file, symbol, and edge counts",
+        prereqs: nil,
+        arg1Label: "Directory Path", arg1Placeholder: "/path/to/repo",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: ".", defaultArg2: "", pickerMode: .directory),
+    ZpxToolSpec(
+        id: "cpg.load", category: .cpg, backend: .zerophoenix, title: "Load CPG Snapshot",
+        toolName: "cpg.load",
+        actionFlow: "Reads serialized CPGV2 TSV snapshot from disk into active graph",
+        expectedOutcome: "Restores symbols, occurrences, and edges; reports loaded node count",
+        prereqs: "Requires an existing snapshot file from cpg.save or cpg.ingest_dir",
+        arg1Label: "Snapshot TSV Path", arg1Placeholder: "cpg.snap",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "cpg.snap", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "cpg.save", category: .cpg, backend: .zerophoenix, title: "Save CPG Snapshot",
+        toolName: "cpg.save",
+        actionFlow: "Serializes active Code Property Graph to CPGV2 TSV file",
+        expectedOutcome: "Writes snapshot to disk and confirms save path",
+        prereqs: nil,
+        arg1Label: "Snapshot TSV Path", arg1Placeholder: "cpg.snap",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "cpg.snap", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.snapshot", category: .cpg, backend: .zerophoenix, title: "Snapshot Summary",
+        toolName: "cpg.snapshot",
+        actionFlow: "Inspects a CPG snapshot file and summarizes its graph structure",
+        expectedOutcome: "Outputs node count, edge count, and occurrence count",
+        prereqs: nil,
+        arg1Label: "Snapshot TSV Path", arg1Placeholder: "cpg.snap",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "cpg.snap", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "cpg.repo_map", category: .cpg, backend: .zerophoenix, title: "Repo Map",
+        toolName: "cpg.repo_map",
+        actionFlow: "Ranks top symbols in active CPG by connectivity up to Max Entries",
+        expectedOutcome: "Outputs compact symbol-to-file architectural map",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Max Entries", arg1Placeholder: "25",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "25", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.hotspots", category: .cpg, backend: .zerophoenix, title: "Graph Hotspots",
+        toolName: "cpg.hotspots",
+        actionFlow: "Computes fan-in + fan-out degree for every symbol in CPG",
+        expectedOutcome: "Lists highest-coupling hotspot symbols with degree scores",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Limit", arg1Placeholder: "10",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "10", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.dead", category: .cpg, backend: .zerophoenix, title: "Dead Code Report",
+        toolName: "cpg.dead",
+        actionFlow: "Finds symbols with zero incoming callers across the CPG",
+        expectedOutcome: "Lists unreachable/unreferenced symbols and file locations",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Filter", arg1Placeholder: "(optional)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.dead_symbols", category: .cpg, backend: .zerophoenix, title: "Dead Symbols List",
+        toolName: "cpg.dead_symbols",
+        actionFlow: "Queries raw unreferenced symbol IDs in the CPG",
+        expectedOutcome: "Returns newline-separated list of dead symbol names",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Filter", arg1Placeholder: "(optional)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.cycles", category: .cpg, backend: .zerophoenix, title: "Dependency Cycles",
+        toolName: "cpg.cycles",
+        actionFlow: "Runs strongly-connected-component / cycle detection on call edges",
+        expectedOutcome: "Lists circular dependency chains between symbols/modules",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Filter", arg1Placeholder: "(optional)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.search", category: .cpg, backend: .zerophoenix, title: "Search Symbols",
+        toolName: "cpg.search",
+        actionFlow: "Substring-matches symbol names and file paths in active CPG",
+        expectedOutcome: "Lists matching symbols with kind, file, and idiom tags",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Query", arg1Placeholder: "main",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "main", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.query_callers", category: .cpg, backend: .zerophoenix, title: "Query Callers",
+        toolName: "cpg.query_callers",
+        actionFlow: "Traverses incoming call edges targeting the given symbol",
+        expectedOutcome: "Lists all direct callers of the symbol",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Symbol Name", arg1Placeholder: "authorize",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "main", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.impact", category: .cpg, backend: .zerophoenix, title: "Impact Analysis",
+        toolName: "cpg.impact",
+        actionFlow: "Runs reverse BFS up to Depth hops from target symbol",
+        expectedOutcome: "Lists all transitive callers affected if target symbol changes",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Symbol Name", arg1Placeholder: "authorize",
+        arg2Label: "Depth", arg2Placeholder: "3", defaultArg1: "main", defaultArg2: "3", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.reachability", category: .cpg, backend: .zerophoenix, title: "Reachability Path",
+        toolName: "cpg.reachability",
+        actionFlow: "Searches shortest call path from Source Symbol to Sink Symbol",
+        expectedOutcome: "Outputs call chain if reachable, or confirms no path exists",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "From Symbol", arg1Placeholder: "main",
+        arg2Label: "To Symbol", arg2Placeholder: "execve", defaultArg1: "main", defaultArg2: "execve", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.find_refs", category: .cpg, backend: .zerophoenix, title: "Find References",
+        toolName: "cpg.find_refs",
+        actionFlow: "Looks up recorded definition and reference line numbers",
+        expectedOutcome: "Lists file:line occurrences for the symbol",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Symbol Name", arg1Placeholder: "VirtualRootFS",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "main", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.find_idiom", category: .cpg, backend: .zerophoenix, title: "Find Idiom Tag",
+        toolName: "cpg.find_idiom",
+        actionFlow: "Filters CPG symbols tagged with a specific idiom (e.g. crypto, raii)",
+        expectedOutcome: "Lists all symbols matching the idiom tag",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Idiom Tag", arg1Placeholder: "crypto",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "crypto", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.module_cut", category: .cpg, backend: .zerophoenix, title: "Module Cut Report",
+        toolName: "cpg.module_cut",
+        actionFlow: "Partitions graph around seed symbols and computes boundary edges",
+        expectedOutcome: "Outputs internal cohesion vs. external cut dependencies",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Seed Symbols (CSV)", arg1Placeholder: "sym1,sym2",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "main", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.context_packet", category: .cpg, backend: .zerophoenix, title: "Context Packet",
+        toolName: "cpg.context_packet",
+        actionFlow: "Packs symbol signature, callers, and callees within Token Budget",
+        expectedOutcome: "Outputs LLM-ready context packet for the symbol",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Symbol Name", arg1Placeholder: "main",
+        arg2Label: "Token Budget", arg2Placeholder: "1024", defaultArg1: "main", defaultArg2: "1024", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.pattern_scan", category: .cpg, backend: .zerophoenix, title: "Pattern Rule Scan",
+        toolName: "cpg.pattern_scan",
+        actionFlow: "Evaluates built-in static pattern rules over CPG nodes",
+        expectedOutcome: "Lists rule hits with severity and symbol location",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Rule Filter", arg1Placeholder: "(optional)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.dot", category: .cpg, backend: .zerophoenix, title: "Export GraphViz DOT",
+        toolName: "cpg.dot",
+        actionFlow: "Serializes active CPG nodes and edges into GraphViz DOT syntax",
+        expectedOutcome: "Outputs digraph text ready for dot/SVG rendering",
+        prereqs: "Run Ingest Directory first",
+        arg1Label: "Filter", arg1Placeholder: "(optional)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cpg.sarif", category: .cpg, backend: .zerophoenix, title: "Export CPG SARIF",
+        toolName: "cpg.sarif",
+        actionFlow: "Exports CPG pattern findings in SARIF v2.1.0 JSON format",
+        expectedOutcome: "Outputs SARIF JSON document for IDE/CI ingestion",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(optional)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "module.scaffold", category: .cpg, backend: .zerophoenix, title: "Scaffold Module",
+        toolName: "module.scaffold",
+        actionFlow: "Generates CMakeLists.txt, header, and test skeleton in VirtualRoot",
+        expectedOutcome: "Writes scaffolded module files to overlay; inspect via vroot.diff",
+        prereqs: nil,
+        arg1Label: "Module Name", arg1Placeholder: "auth_core",
+        arg2Label: "Seed Symbols (CSV)", arg2Placeholder: "login,verify", defaultArg1: "new_module", defaultArg2: "main", pickerMode: .none),
+
+    // =========================================================================
+    // 3. Security & Crypto (9 tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "sec.secrets", category: .security, backend: .zerophoenix, title: "Secret Scanner",
+        toolName: "sec.secrets",
+        actionFlow: "Scans input text for API keys, tokens, PEM blocks, and high-entropy secrets",
+        expectedOutcome: "Lists detected secret types, line offsets, and redacted previews",
+        prereqs: nil,
+        arg1Label: "Source / Text", arg1Placeholder: "Paste code or config...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "const char* api = \"sk-live-1234567890abcdef\";", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "sec.sinks", category: .security, backend: .zerophoenix, title: "Dangerous Sinks",
+        toolName: "sec.sinks",
+        actionFlow: "Scans C/C++ source for unsafe APIs (strcpy, gets, sprintf, system, exec)",
+        expectedOutcome: "Reports vulnerable sink calls with CWE category and line number",
+        prereqs: nil,
+        arg1Label: "C/C++ Source", arg1Placeholder: "strcpy(buf, in); system(cmd);",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "strcpy(buf, in);\nsystem(cmd);", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "sec.entropy", category: .security, backend: .zerophoenix, title: "Shannon Entropy",
+        toolName: "sec.entropy",
+        actionFlow: "Computes Shannon entropy (bits/byte) over the input payload",
+        expectedOutcome: "Outputs exact entropy score to flag encrypted/random keys",
+        prereqs: nil,
+        arg1Label: "Payload", arg1Placeholder: "String to measure",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "9f86d081884c7d659a2feaa0c55ad015", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "sec.sarif", category: .security, backend: .zerophoenix, title: "Security SARIF Export",
+        toolName: "sec.sarif",
+        actionFlow: "Runs secret + dangerous sink scan and formats results as SARIF v2.1.0",
+        expectedOutcome: "Outputs SARIF JSON report tagged with File URI",
+        prereqs: nil,
+        arg1Label: "Source / Text", arg1Placeholder: "strcpy(buf, in);",
+        arg2Label: "File URI", arg2Placeholder: "source.cpp", defaultArg1: "strcpy(buf, in);", defaultArg2: "source.cpp", pickerMode: .none),
+    ZpxToolSpec(
+        id: "binary.mitigations", category: .security, backend: .zerophoenix, title: "Binary Mitigations Check",
+        toolName: "binary.mitigations",
+        actionFlow: "Parses Mach-O / ELF / PE headers for PIE, NX, Stack Canary, RELRO/PAC",
+        expectedOutcome: "Reports binary format and security hardening flags",
+        prereqs: "Provide path to an existing Mach-O, ELF, or PE binary",
+        arg1Label: "Binary File Path", arg1Placeholder: "/path/to/binary",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "zerophoenix", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "crypto.sha256", category: .security, backend: .zerophoenix, title: "SHA-256 Digest",
+        toolName: "crypto.sha256",
+        actionFlow: "Computes native C++23 SHA-256 hash of Input Data",
+        expectedOutcome: "Outputs 64-character lowercase hex digest",
+        prereqs: nil,
+        arg1Label: "Input Data", arg1Placeholder: "abc",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "abc", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "crypto.hmac", category: .security, backend: .zerophoenix, title: "HMAC-SHA256",
+        toolName: "crypto.hmac",
+        actionFlow: "Computes native HMAC-SHA256 using Key and Message",
+        expectedOutcome: "Outputs 64-character hex authentication tag",
+        prereqs: nil,
+        arg1Label: "Key", arg1Placeholder: "secret-key",
+        arg2Label: "Message", arg2Placeholder: "payload", defaultArg1: "secret-key", defaultArg2: "hello", pickerMode: .none),
+    ZpxToolSpec(
+        id: "crypto.b64enc", category: .security, backend: .zerophoenix, title: "Base64 Encode",
+        toolName: "crypto.b64enc",
+        actionFlow: "Encodes plaintext bytes to standard Base64",
+        expectedOutcome: "Outputs Base64-encoded string",
+        prereqs: nil,
+        arg1Label: "Plaintext", arg1Placeholder: "hello world",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ZeroPhoenix", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "crypto.b64dec", category: .security, backend: .zerophoenix, title: "Base64 Decode",
+        toolName: "crypto.b64dec",
+        actionFlow: "Decodes Base64 string back to raw text/bytes",
+        expectedOutcome: "Outputs decoded payload or validation error on invalid Base64",
+        prereqs: nil,
+        arg1Label: "Base64 String", arg1Placeholder: "WmVyb1Bob2VuaXg=",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "WmVyb1Bob2VuaXg=", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 4. Binary & Ghidra (7 tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "disasm.x86", category: .disasm, backend: .zerophoenix, title: "x86/x86-64 Disassembler",
+        toolName: "disasm.x86",
+        actionFlow: "Decodes hex machine code bytes starting at Base Address",
+        expectedOutcome: "Outputs address, raw bytes, and x86-64 assembly mnemonics",
+        prereqs: nil,
+        arg1Label: "Hex Bytes", arg1Placeholder: "554889e54883ec10c3",
+        arg2Label: "Base Address", arg2Placeholder: "0x1000", defaultArg1: "554889e54883ec10c3", defaultArg2: "0x1000", pickerMode: .none),
+    ZpxToolSpec(
+        id: "disasm.xrefs", category: .disasm, backend: .zerophoenix, title: "Disasm Xrefs & Syscalls",
+        toolName: "disasm.xrefs",
+        actionFlow: "Disassembles hex bytes and extracts call/branch targets & syscalls",
+        expectedOutcome: "Lists instruction stream plus detected xrefs and syscall sites",
+        prereqs: nil,
+        arg1Label: "Hex Bytes", arg1Placeholder: "554889e5e8100000000f05c3",
+        arg2Label: "Base Address", arg2Placeholder: "0x1000", defaultArg1: "554889e5e8100000000f05c3", defaultArg2: "0x1000", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ghidra.detect", category: .disasm, backend: .zerophoenix, title: "Detect Ghidra Headless",
+        toolName: "ghidra.detect",
+        actionFlow: "Searches standard paths or Override Path for analyzeHeadless",
+        expectedOutcome: "Reports whether Ghidra is installed and its executable path",
+        prereqs: nil,
+        arg1Label: "Override Path", arg1Placeholder: "(optional)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "ghidra.inspect_bin", category: .disasm, backend: .zerophoenix, title: "Inspect Mach-O / ELF / PE",
+        toolName: "ghidra.inspect_bin",
+        actionFlow: "Reads binary header magic, architecture, and entry/section metadata",
+        expectedOutcome: "Outputs container format (Mach-O/ELF/PE), bitness, and arch",
+        prereqs: nil,
+        arg1Label: "Virtual File Path", arg1Placeholder: "zerophoenix",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "zerophoenix", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "ghidra.export_script", category: .disasm, backend: .zerophoenix, title: "Ghidra Export Script",
+        toolName: "ghidra.export_script",
+        actionFlow: "Generates Python Ghidra post-script to dump functions/xrefs to TSV",
+        expectedOutcome: "Writes export script to VirtualRoot overlay",
+        prereqs: nil,
+        arg1Label: "Output Script Path", arg1Placeholder: "export_cpg.py",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "export_cpg.py", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ghidra.analyze", category: .disasm, backend: .zerophoenix, title: "Run Ghidra Headless",
+        toolName: "ghidra.analyze",
+        actionFlow: "Invokes analyzeHeadless on Binary Path and exports function TSV",
+        expectedOutcome: "Produces Ghidra TSV export in target directory",
+        prereqs: "Requires Ghidra installed (verify with Detect Ghidra Headless)",
+        arg1Label: "Binary Path", arg1Placeholder: "/path/to/bin",
+        arg2Label: "Project / Export Dir", arg2Placeholder: "/tmp/ghidra_out", defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "ghidra.ingest_export", category: .disasm, backend: .zerophoenix, title: "Ingest Ghidra Export",
+        toolName: "ghidra.ingest_export",
+        actionFlow: "Parses Ghidra TSV export into Code Property Graph symbols & call edges",
+        expectedOutcome: "Merges disassembled functions into active CPG snapshot",
+        prereqs: "Requires TSV file generated by Ghidra export script",
+        arg1Label: "Ghidra TSV Path", arg1Placeholder: "ghidra_export.tsv",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+
+    // =========================================================================
+    // 5. Eclipse CDT / Codan (3 tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "cdt.index", category: .cdt, backend: .zerophoenix, title: "CDT Preprocessor & Indexer",
+        toolName: "cdt.index",
+        actionFlow: "Runs C/C++ preprocessor macros, includes, and class/function indexer",
+        expectedOutcome: "Outputs extracted macros, includes, namespaces, and classes",
+        prereqs: nil,
+        arg1Label: "C/C++ Source", arg1Placeholder: "#include <vector>\nclass App {};",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "#include <vector>\n#define ZPX 1\nnamespace core {\nclass Engine {};\n}", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cdt.codan", category: .cdt, backend: .zerophoenix, title: "Codan Static Checks",
+        toolName: "cdt.codan",
+        actionFlow: "Runs Eclipse Codan-style rules (assignment-in-condition, goto, etc.)",
+        expectedOutcome: "Lists static diagnostics with line number and rule ID",
+        prereqs: nil,
+        arg1Label: "C/C++ Source", arg1Placeholder: "if (x = 1); goto err;",
+        arg2Label: "Filename", arg2Placeholder: "source.cpp", defaultArg1: "if (x = 1) {}\ngoto fail;", defaultArg2: "test.cpp", pickerMode: .none),
+    ZpxToolSpec(
+        id: "cdt.sarif", category: .cdt, backend: .zerophoenix, title: "Codan SARIF Export",
+        toolName: "cdt.sarif",
+        actionFlow: "Runs Codan static checks and formats findings as SARIF v2.1.0 JSON",
+        expectedOutcome: "Outputs SARIF JSON report for CI/editor integration",
+        prereqs: nil,
+        arg1Label: "C/C++ Source", arg1Placeholder: "if (x = 1) {}",
+        arg2Label: "Filename", arg2Placeholder: "source.cpp", defaultArg1: "if (x = 1) {}", defaultArg2: "test.cpp", pickerMode: .none),
+
+    // =========================================================================
+    // 6. Apple iOS & Activation (16 dedicated, self-explanatory items)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "ios.list", category: .ios, backend: .zerophoenix, title: "iOS: List Connected Devices",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevice_id -l over USB/usbmuxd",
+        expectedOutcome: "Lists UDIDs of all connected iOS devices",
+        prereqs: "Requires libimobiledevice (brew install libimobiledevice)",
+        arg1Label: "Action", arg1Placeholder: "list",
+        arg2Label: "UDID (leave blank)", arg2Placeholder: "", defaultArg1: "list", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.activation_state", category: .ios, backend: .zerophoenix, title: "iOS: Check Activation State",
+        toolName: "imobile.exec",
+        actionFlow: "Executes ideviceactivation state [-u UDID]",
+        expectedOutcome: "Reports whether connected iOS device is Activated or Unactivated",
+        prereqs: "Requires ideviceactivation (brew install ideviceactivation)",
+        arg1Label: "Action", arg1Placeholder: "activation_state",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "activation_state", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.activate", category: .ios, backend: .zerophoenix, title: "iOS: Activate Device",
+        toolName: "imobile.exec",
+        actionFlow: "Executes ideviceactivation activate [-u UDID]",
+        expectedOutcome: "Contacts Apple activation server and activates connected iOS device",
+        prereqs: "Requires ideviceactivation + USB-connected iOS device",
+        arg1Label: "Action", arg1Placeholder: "activate",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "activate", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.deactivate", category: .ios, backend: .zerophoenix, title: "iOS: Deactivate Device",
+        toolName: "imobile.exec",
+        actionFlow: "Executes ideviceactivation deactivate [-u UDID]",
+        expectedOutcome: "Clears activation record on connected iOS device",
+        prereqs: "Requires ideviceactivation + USB-connected iOS device",
+        arg1Label: "Action", arg1Placeholder: "deactivate",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "deactivate", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.pair", category: .ios, backend: .zerophoenix, title: "iOS: Pair Device (Trust)",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicepair [-u UDID] pair",
+        expectedOutcome: "Initiates Trust This Computer prompt & saves lockdown pairing record",
+        prereqs: "Requires libimobiledevice + unlocked iOS device",
+        arg1Label: "Action", arg1Placeholder: "pair",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "pair", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.validate", category: .ios, backend: .zerophoenix, title: "iOS: Validate Pairing",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicepair [-u UDID] validate",
+        expectedOutcome: "Verifies existing lockdown pairing record is still trusted",
+        prereqs: "Requires libimobiledevice",
+        arg1Label: "Action", arg1Placeholder: "validate",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "validate", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.info_live", category: .ios, backend: .zerophoenix, title: "iOS: Live Device Info",
+        toolName: "imobile.exec",
+        actionFlow: "Executes ideviceinfo -x [-u UDID]",
+        expectedOutcome: "Dumps live device model, iOS version, serial, and lockdown plist",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "info",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "info", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.battery_live", category: .ios, backend: .zerophoenix, title: "iOS: Live Battery Diagnostics",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicediagnostics [-u UDID] ioregentry AppleSmartBattery",
+        expectedOutcome: "Reads live battery cycle count, design capacity, and charge health",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "battery",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "battery", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.apps_live", category: .ios, backend: .zerophoenix, title: "iOS: List Installed Apps",
+        toolName: "imobile.exec",
+        actionFlow: "Executes ideviceinstaller [-u UDID] -l -o list_user",
+        expectedOutcome: "Lists all user-installed iOS app bundle IDs and versions",
+        prereqs: "Requires ideviceinstaller (brew install ideviceinstaller)",
+        arg1Label: "Action", arg1Placeholder: "apps",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "apps", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "ios.devmode", category: .ios, backend: .zerophoenix, title: "iOS: Developer Mode Status",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicedevmodectl [-u UDID] list",
+        expectedOutcome: "Reports whether Developer Mode is enabled on iOS 16+ device",
+        prereqs: "Requires libimobiledevice",
+        arg1Label: "Action", arg1Placeholder: "devmode",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "devmode", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "imobile.cmd", category: .ios, backend: .zerophoenix, title: "Build libimobiledevice CLI String",
+        toolName: "imobile.cmd",
+        actionFlow: "Validates action & UDID → builds sanitized libimobiledevice command string",
+        expectedOutcome: "Outputs exact CLI invocation without executing it",
+        prereqs: nil,
+        arg1Label: "Action (activate|activation_state|deactivate|list|info|pair|validate|battery|apps|devmode)", arg1Placeholder: "activate",
+        arg2Label: "UDID (optional)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "activate", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "imobile.info", category: .ios, backend: .zerophoenix, title: "Parse ideviceinfo Plist",
+        toolName: "imobile.info",
+        actionFlow: "Parses XML plist from ideviceinfo -x",
+        expectedOutcome: "Extracts ProductType, ProductVersion, and hardware summary",
+        prereqs: nil,
+        arg1Label: "XML Plist / Text", arg1Placeholder: "<plist>...</plist>",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "<plist><dict><key>ProductType</key><string>iPhone16,2</string><key>ProductVersion</key><string>18.1</string></dict></plist>", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "imobile.battery", category: .ios, backend: .zerophoenix, title: "Parse iOS Battery Diagnostics",
+        toolName: "imobile.battery",
+        actionFlow: "Parses AppleSmartBattery XML plist for cycle count and capacity",
+        expectedOutcome: "Computes battery health percentage and cycle summary",
+        prereqs: nil,
+        arg1Label: "Battery XML Plist", arg1Placeholder: "<plist>...</plist>",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "<plist><dict><key>CycleCount</key><integer>142</integer><key>DesignCapacity</key><integer>4422</integer><key>NominalChargeCapacity</key><integer>4200</integer></dict></plist>", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "imobile.apps", category: .ios, backend: .zerophoenix, title: "Parse iOS Installed Apps",
+        toolName: "imobile.apps",
+        actionFlow: "Parses ideviceinstaller CSV/text output",
+        expectedOutcome: "Counts and lists installed bundle identifiers",
+        prereqs: nil,
+        arg1Label: "ideviceinstaller Output", arg1Placeholder: "CFBundleIdentifier, ...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "CFBundleIdentifier, CFBundleVersion\norg.mozilla.ios.Firefox, 132.0\ncom.signal.Signal, 7.1", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "usb.ios_genie", category: .ios, backend: .zerophoenix, title: "iOS Genie Diagnostics & Power",
+        toolName: "usb.ios_genie",
+        actionFlow: "Dispatches iOS Genie diagnostic or power action",
+        expectedOutcome: "Returns diagnostic report or PrivHelper authorization status",
+        prereqs: "Power actions require Unrestricted / PrivHelper claim",
+        arg1Label: "Action (info|battery|pair|power)", arg1Placeholder: "info",
+        arg2Label: "UDID / Target", arg2Placeholder: "(optional)", defaultArg1: "info", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "usb.3u_parse", category: .ios, backend: .zerophoenix, title: "Parse 3uTools / Device Report",
+        toolName: "usb.3u_parse",
+        actionFlow: "Extracts key-value fields from 3uTools or iOS diagnostic text",
+        expectedOutcome: "Outputs normalized device model, OS version, and battery metrics",
+        prereqs: nil,
+        arg1Label: "Report Text", arg1Placeholder: "UniqueDeviceID: ...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ProductType: iPhone16,2\nProductVersion: 18.1\nCycleCount: 142", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7. OmniDiag & Rescue Suite (OmniRescueCpp + ADB/Fastboot)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "omni.status", category: .omni, backend: .omnirescue, title: "OmniRescue: Host & HAL Status",
+        toolName: "status",
+        actionFlow: "Runs omnirescue status → probes host OS, arch, serial ports & HAL targets",
+        expectedOutcome: "Lists detected serial ports, USB HALs, and platform readiness",
+        prereqs: nil,
+        arg1Label: "Extra Options", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.plugins", category: .omni, backend: .omnirescue, title: "OmniRescue: List C++23 Plugins",
+        toolName: "plugins",
+        actionFlow: "Runs omnirescue plugins → enumerates all compiled SoC/protocol plugins",
+        expectedOutcome: "Lists Sahara, Firehose, MTK BROM, Odin PIT, and ISP plugins",
+        prereqs: nil,
+        arg1Label: "Extra Options", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.verify", category: .omni, backend: .omnirescue, title: "OmniRescue: Run Self-Tests",
+        toolName: "verify",
+        actionFlow: "Runs omnirescue verify across all rescue engines and wire protocol codecs",
+        expectedOutcome: "Verifies all OmniRescueCpp engines pass unit/protocol checks",
+        prereqs: nil,
+        arg1Label: "Extra Options", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.isp_db", category: .omni, backend: .omnirescue, title: "OmniRescue: Query ISP Board Catalog",
+        toolName: "isp-db",
+        actionFlow: "Runs omnirescue isp-db [board_id] → looks up eMMC/UFS ISP pinouts",
+        expectedOutcome: "Outputs SoC board ID, VCC/VCCQ voltage specs, and pinout notes",
+        prereqs: nil,
+        arg1Label: "Board ID (blank = list all)", arg1Placeholder: "sdm845",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.isp_check", category: .omni, backend: .omnirescue, title: "OmniRescue: ISP Short-Circuit Gate",
+        toolName: "isp-check",
+        actionFlow: "Runs omnirescue isp-check <board> <vcc> <vccq> → checks <10 Ohm safety gate",
+        expectedOutcome: "Validates electrical safety thresholds before ISP power-on",
+        prereqs: nil,
+        arg1Label: "Board ID", arg1Placeholder: "sdm845",
+        arg2Label: "VCC VCCQ (space-separated)", arg2Placeholder: "3.3 1.8", defaultArg1: "sdm845", defaultArg2: "3.3 1.8", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.bms_sequence", category: .omni, backend: .omnirescue, title: "OmniRescue: BMS I2C Revival Frames",
+        toolName: "bms-sequence",
+        actionFlow: "Runs omnirescue bms-sequence [ti|maxim] → generates I2C wake frames",
+        expectedOutcome: "Outputs Texas Instruments / Maxim battery fuel-gauge I2C frames",
+        prereqs: nil,
+        arg1Label: "Controller (ti | maxim)", arg1Placeholder: "ti",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ti", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.rescue_hid", category: .omni, backend: .omnirescue, title: "OmniRescue: AOA 2.0 HID Pin Scancodes",
+        toolName: "rescue-hid",
+        actionFlow: "Runs omnirescue rescue-hid <pin> → generates USB AOA 2.0 HID key frames",
+        expectedOutcome: "Outputs HID scancode sequence for blind-unlock recovery",
+        prereqs: nil,
+        arg1Label: "PIN / Passcode", arg1Placeholder: "1234",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "1234", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.inspect_firehose", category: .omni, backend: .omnirescue, title: "OmniRescue: Inspect Firehose Loader",
+        toolName: "inspect-firehose",
+        actionFlow: "Runs omnirescue inspect-firehose <loader.elf> → parses ELF32/64 & auth",
+        expectedOutcome: "Outputs Qualcomm programmer arch, segments, and signature status",
+        prereqs: "Select a Firehose .elf/.mbn loader file",
+        arg1Label: "Loader ELF Path", arg1Placeholder: "/path/to/prog_firehose.elf",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.parse_pit", category: .omni, backend: .omnirescue, title: "OmniRescue: Parse Samsung Odin PIT",
+        toolName: "parse-pit",
+        actionFlow: "Runs omnirescue parse-pit <in.pit> → decodes Odin/Loke partition table",
+        expectedOutcome: "Lists partition names, block offsets, sizes, and flash filenames",
+        prereqs: "Select a Samsung .pit file",
+        arg1Label: "PIT File Path", arg1Placeholder: "/path/to/device.pit",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.inspect_payload", category: .omni, backend: .omnirescue, title: "OmniRescue: Inspect OTA payload.bin",
+        toolName: "inspect-payload",
+        actionFlow: "Runs omnirescue inspect-payload <payload.bin> → parses CrAU OTA manifest",
+        expectedOutcome: "Lists OTA partition updates, operation counts, and SHA-256 hashes",
+        prereqs: "Select an Android OTA payload.bin",
+        arg1Label: "payload.bin Path", arg1Placeholder: "/path/to/payload.bin",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.unsparse", category: .omni, backend: .omnirescue, title: "OmniRescue: Unsparse Android Image",
+        toolName: "unsparse",
+        actionFlow: "Runs omnirescue unsparse <in.img> <out.img> → expands sparse chunks",
+        expectedOutcome: "Writes raw ext4/f2fs image to output path",
+        prereqs: "Select a sparse Android .img file",
+        arg1Label: "Input Sparse Image", arg1Placeholder: "/path/to/system.img",
+        arg2Label: "Output Raw Image", arg2Placeholder: "/tmp/system_raw.img", defaultArg1: "", defaultArg2: "/tmp/unsparsed.img", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.patch_vbmeta", category: .omni, backend: .omnirescue, title: "OmniRescue: Patch AVB2 vbmeta.img",
+        toolName: "patch-vbmeta",
+        actionFlow: "Runs omnirescue patch-vbmeta <in.img> <out.img> → sets AVB disable flags",
+        expectedOutcome: "Writes patched vbmeta image with dm-verity/verification disabled",
+        prereqs: "Select a vbmeta.img file",
+        arg1Label: "Input vbmeta.img", arg1Placeholder: "/path/to/vbmeta.img",
+        arg2Label: "Output vbmeta.img", arg2Placeholder: "/tmp/vbmeta_patched.img", defaultArg1: "", defaultArg2: "/tmp/vbmeta_patched.img", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.patch_boot", category: .omni, backend: .omnirescue, title: "OmniRescue: Patch boot.img Cmdline",
+        toolName: "patch-boot",
+        actionFlow: "Runs omnirescue patch-boot <in.img> <out.img> → patches cmdline for ADB",
+        expectedOutcome: "Writes patched boot.img with early-init ADB kernel flags",
+        prereqs: "Select a boot.img file",
+        arg1Label: "Input boot.img", arg1Placeholder: "/path/to/boot.img",
+        arg2Label: "Output boot.img", arg2Placeholder: "/tmp/boot_patched.img", defaultArg1: "", defaultArg2: "/tmp/boot_patched.img", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.make_bcb", category: .omni, backend: .omnirescue, title: "OmniRescue: Synthesize AOSP BCB misc.img",
+        toolName: "make-bcb",
+        actionFlow: "Runs omnirescue make-bcb <out.img> [cmd] → creates 2,048-byte BCB image",
+        expectedOutcome: "Writes Bootloader Control Block misc.img for recovery/fastboot boot",
+        prereqs: nil,
+        arg1Label: "Output misc.img Path", arg1Placeholder: "/tmp/misc_bcb.img",
+        arg2Label: "BCB Command (optional)", arg2Placeholder: "boot-recovery", defaultArg1: "/tmp/misc_bcb.img", defaultArg2: "boot-recovery", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.audit_debloat", category: .omni, backend: .omnirescue, title: "OmniRescue: Audit Bloat/Telemetry Pkgs",
+        toolName: "audit-debloat",
+        actionFlow: "Runs omnirescue audit-debloat <pkg...> → scores telemetry & bloatware",
+        expectedOutcome: "Classifies packages as safe-to-remove, caution, or critical",
+        prereqs: nil,
+        arg1Label: "Package Names (space-separated)", arg1Placeholder: "com.facebook.katana com.android.phone",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "com.facebook.katana com.miui.analytics com.android.phone", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.audit_perms", category: .omni, backend: .omnirescue, title: "OmniRescue: DroidSafe PScout Perm Audit",
+        toolName: "audit-perms",
+        actionFlow: "Runs omnirescue audit-perms <perm...> → checks against DroidSafe PScout DB",
+        expectedOutcome: "Maps Android permissions to sensitive APIs and risk levels",
+        prereqs: nil,
+        arg1Label: "Permissions (space-separated)", arg1Placeholder: "android.permission.READ_SMS",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "android.permission.READ_SMS android.permission.ACCESS_FINE_LOCATION", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.inspect_axml", category: .omni, backend: .omnirescue, title: "OmniRescue: Parse Binary AndroidManifest",
+        toolName: "inspect-axml",
+        actionFlow: "Runs omnirescue inspect-axml <AndroidManifest.xml> → decodes binary AXML",
+        expectedOutcome: "Extracts package, permissions, and exported risk vectors",
+        prereqs: "Select a compiled binary AndroidManifest.xml from an APK",
+        arg1Label: "AndroidManifest.xml Path", arg1Placeholder: "/path/to/AndroidManifest.xml",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.inspect_dex", category: .omni, backend: .omnirescue, title: "OmniRescue: DroidSafe DEX API Scan",
+        toolName: "inspect-dex",
+        actionFlow: "Runs omnirescue inspect-dex <classes.dex> → scans Dalvik methods",
+        expectedOutcome: "Flags DroidSafe sensitive APIs (crypto, exec, SMS, location)",
+        prereqs: "Select a classes.dex file",
+        arg1Label: "classes.dex Path", arg1Placeholder: "/path/to/classes.dex",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.panic_check", category: .omni, backend: .omnirescue, title: "OmniRescue: Kernel Panic / AVB Triage",
+        toolName: "panic-check",
+        actionFlow: "Runs omnirescue panic-check <logfile> → classifies panic/AVB/PMIC errors",
+        expectedOutcome: "Identifies root cause signature (AVB, dm-verity, PMIC, watchdog)",
+        prereqs: "Select a kernel log / dmesg / last_kmsg file",
+        arg1Label: "Log File Path", arg1Placeholder: "/path/to/dmesg.log",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "omni.adb_devices", category: .omni, backend: .adb, title: "ADB: List Connected Android Devices",
+        toolName: "adb",
+        actionFlow: "Executes platform-tools/adb devices -l",
+        expectedOutcome: "Lists connected Android serials, USB state, and model/device tags",
+        prereqs: "Uses /Users/grey/Downloads/platform-tools/adb",
+        arg1Label: "ADB Arguments", arg1Placeholder: "devices -l",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "devices -l", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "omni.fastboot_devices", category: .omni, backend: .fastboot, title: "Fastboot: List Bootloader Devices",
+        toolName: "fastboot",
+        actionFlow: "Executes platform-tools/fastboot devices",
+        expectedOutcome: "Lists Android devices currently in Fastboot/Bootloader mode",
+        prereqs: "Uses /Users/grey/Downloads/platform-tools/fastboot",
+        arg1Label: "Fastboot Arguments", arg1Placeholder: "devices",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "devices", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 8. USB & Hardware Bus (4 tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "usb.detect_tools", category: .usb, backend: .zerophoenix, title: "Detect USB / Mobile Tools",
+        toolName: "usb.detect_tools",
+        actionFlow: "Scans PATH for adb, fastboot, idevice_id, ideviceinfo, and 3u helpers",
+        expectedOutcome: "Lists installed host mobile CLI tools and paths",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "usb.scan_bus", category: .usb, backend: .zerophoenix, title: "Scan USB Bus (macOS/Linux)",
+        toolName: "usb.scan_bus",
+        actionFlow: "Queries macOS ioreg USB tree (or Linux sysfs) for attached devices",
+        expectedOutcome: "Outputs connected USB device count, VID:PID, and product names",
+        prereqs: nil,
+        arg1Label: "Sysfs Root (blank=auto)", arg1Placeholder: "(auto on macOS)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "usb.auth_check", category: .usb, backend: .zerophoenix, title: "USB Allowlist Policy Check",
+        toolName: "usb.auth_check",
+        actionFlow: "Scans USB bus and checks each VID:PID against Allowed VID:PID CSV",
+        expectedOutcome: "Reports PASS or flags unauthorized USB devices",
+        prereqs: nil,
+        arg1Label: "Sysfs Root (blank=auto)", arg1Placeholder: "",
+        arg2Label: "Allowed VID:PID CSV", arg2Placeholder: "05ac:12a8", defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "usb.pair_check", category: .usb, backend: .zerophoenix, title: "Check Device Pairing",
+        toolName: "usb.pair_check",
+        actionFlow: "Runs idevicepair validate (apple) or adb devices (android)",
+        expectedOutcome: "Reports pairing/authorization state of connected device",
+        prereqs: "Requires libimobiledevice (apple) or adb (android)",
+        arg1Label: "Mode (apple|android)", arg1Placeholder: "apple",
+        arg2Label: "Tool Override", arg2Placeholder: "(optional)", defaultArg1: "apple", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 9. Forensics & MVT (19 tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "forensics.status", category: .forensics, backend: .zerophoenix, title: "Forensics Engine Status",
+        toolName: "forensics.status",
+        actionFlow: "Checks loaded IOC database and forensics module state",
+        expectedOutcome: "Outputs active IOC rules, package signatures, and domain counts",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "forensics.ingest_mvt", category: .forensics, backend: .zerophoenix, title: "Ingest MVT Backup / Dir",
+        toolName: "forensics.ingest_mvt",
+        actionFlow: "Loads Mobile Verification Toolkit (MVT) JSON/STIX2 artifacts from folder",
+        expectedOutcome: "Indexes MVT indicators and reports ingested record counts",
+        prereqs: "Select an MVT output directory",
+        arg1Label: "MVT Output Directory", arg1Placeholder: "/path/to/mvt_out",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .directory),
+    ZpxToolSpec(
+        id: "forensics.iocs", category: .forensics, backend: .zerophoenix, title: "Embedded IOC Summary",
+        toolName: "forensics.iocs",
+        actionFlow: "Lists built-in stalkerware package and C2 domain IOC sets",
+        expectedOutcome: "Outputs count and categories of embedded IOCs",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "forensics.scan_packages", category: .forensics, backend: .zerophoenix, title: "Stalkerware Package Scan",
+        toolName: "forensics.scan_packages",
+        actionFlow: "Matches installed Android/iOS package list against stalkerware IOCs",
+        expectedOutcome: "Flags known spyware/stalkerware packages or reports clean",
+        prereqs: nil,
+        arg1Label: "Installed Packages", arg1Placeholder: "com.signal.Signal\ncom.hellospy",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "com.signal.Signal\ncom.hellospy", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "forensics.scan_domains", category: .forensics, backend: .zerophoenix, title: "C2 / Tracking Domain Scan",
+        toolName: "forensics.scan_domains",
+        actionFlow: "Matches domain/DNS list against embedded C2 and tracking IOCs",
+        expectedOutcome: "Reports matched malicious/tracking domains or clean status",
+        prereqs: nil,
+        arg1Label: "Domains / DNS Log", arg1Placeholder: "example.com",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "apple.com", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "forensics.timeline", category: .forensics, backend: .zerophoenix, title: "Log Timeline Triage",
+        toolName: "forensics.timeline",
+        actionFlow: "Extracts errors, auth failures, and USB/ADB events from syslog/logcat",
+        expectedOutcome: "Outputs triaged timeline summary with anomaly counts",
+        prereqs: nil,
+        arg1Label: "Log Text", arg1Placeholder: "Paste syslog / logcat...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ERROR auth denied\nusb adb connected", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "mobile.dex_inspect", category: .forensics, backend: .zerophoenix, title: "Inspect Android DEX File",
+        toolName: "mobile.dex_inspect",
+        actionFlow: "Parses Dalvik .dex header, checksum, string/type/method counts",
+        expectedOutcome: "Outputs DEX version and structural table counts",
+        prereqs: "Select a classes.dex file",
+        arg1Label: "DEX Path", arg1Placeholder: "classes.dex",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "atk.status", category: .forensics, backend: .zerophoenix, title: "Android Test Kit Status",
+        toolName: "atk.status",
+        actionFlow: "Reports status of ingested Android Test Kit (ATK) modules",
+        expectedOutcome: "Outputs loaded ATK count and harness readiness",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "atk.ingest", category: .forensics, backend: .zerophoenix, title: "Ingest Android Test Kit",
+        toolName: "atk.ingest",
+        actionFlow: "Scans Android Test Kit directory for manifests and test classes",
+        expectedOutcome: "Indexes ATK tests and prints discovered module count",
+        prereqs: "Select an ATK directory",
+        arg1Label: "Kit Directory", arg1Placeholder: "/path/to/atk",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .directory),
+    ZpxToolSpec(
+        id: "atk.parse", category: .forensics, backend: .zerophoenix, title: "Parse ATK Manifest / Test",
+        toolName: "atk.parse",
+        actionFlow: "Parses Android package/test snippet for test cases and permissions",
+        expectedOutcome: "Outputs extracted package name and test annotations",
+        prereqs: nil,
+        arg1Label: "Manifest / Test Text", arg1Placeholder: "package com.example;",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "atk.scaffold", category: .forensics, backend: .zerophoenix, title: "Scaffold ATK Harness",
+        toolName: "atk.scaffold",
+        actionFlow: "Generates an Android instrumentation test harness in VirtualRoot",
+        expectedOutcome: "Writes scaffolded harness files to overlay",
+        prereqs: nil,
+        arg1Label: "Module Name", arg1Placeholder: "auth_test",
+        arg2Label: "Target Package", arg2Placeholder: "com.example.app", defaultArg1: "auth_test", defaultArg2: "com.example.app", pickerMode: .none),
+    ZpxToolSpec(
+        id: "atk.instrument", category: .forensics, backend: .zerophoenix, title: "ATK Instrumentation Check",
+        toolName: "atk.instrument",
+        actionFlow: "Validates instrumentation runner target and arguments",
+        expectedOutcome: "Outputs resolved am instrument command or validation error",
+        prereqs: nil,
+        arg1Label: "Target / Args", arg1Placeholder: "com.example.app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "suite.status", category: .forensics, backend: .zerophoenix, title: "Mobile Test Suite Status",
+        toolName: "suite.status",
+        actionFlow: "Queries status of Mobile Test Suite runner and ingested suites",
+        expectedOutcome: "Outputs suite count and automation readiness",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "suite.ingest", category: .forensics, backend: .zerophoenix, title: "Ingest Mobile Test Suite",
+        toolName: "suite.ingest",
+        actionFlow: "Scans Mobile Test Suite directory for test specs and configs",
+        expectedOutcome: "Indexes suite files and reports discovered test count",
+        prereqs: "Select a test suite directory",
+        arg1Label: "Suite Directory", arg1Placeholder: "/path/to/suite",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .directory),
+    ZpxToolSpec(
+        id: "suite.scaffold", category: .forensics, backend: .zerophoenix, title: "Scaffold Test Suite",
+        toolName: "suite.scaffold",
+        actionFlow: "Creates a new Mobile Test Suite skeleton for android/ios",
+        expectedOutcome: "Writes suite template into VirtualRoot overlay",
+        prereqs: nil,
+        arg1Label: "Suite Name", arg1Placeholder: "smoke_suite",
+        arg2Label: "Target", arg2Placeholder: "android", defaultArg1: "smoke_suite", defaultArg2: "android", pickerMode: .none),
+    ZpxToolSpec(
+        id: "suite.automation_core", category: .forensics, backend: .zerophoenix, title: "Suite Automation Core",
+        toolName: "suite.automation_core",
+        actionFlow: "Dispatches automation core action (status/plan/verify)",
+        expectedOutcome: "Outputs automation core state and action summary",
+        prereqs: nil,
+        arg1Label: "Action / Script", arg1Placeholder: "status",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "status", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "eco.status", category: .forensics, backend: .zerophoenix, title: "Android Ecosystem Status",
+        toolName: "eco.status",
+        actionFlow: "Reports status of Android Ecosystem analyzer",
+        expectedOutcome: "Outputs ingested ecosystem project and manifest counts",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "eco.ingest", category: .forensics, backend: .zerophoenix, title: "Ingest Ecosystem Tree",
+        toolName: "eco.ingest",
+        actionFlow: "Walks multi-repo Android ecosystem tree for Gradle/Manifests",
+        expectedOutcome: "Indexes manifests and reports discovered components",
+        prereqs: "Select an Android ecosystem directory",
+        arg1Label: "Ecosystem Directory", arg1Placeholder: "/path/to/eco",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .directory),
+    ZpxToolSpec(
+        id: "eco.manifests", category: .forensics, backend: .zerophoenix, title: "Inspect Ecosystem Manifests",
+        toolName: "eco.manifests",
+        actionFlow: "Lists parsed AndroidManifest.xml permissions and exported components",
+        expectedOutcome: "Outputs manifest inventory and permission flags",
+        prereqs: "Run Ingest Ecosystem Tree first",
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 10. VirtualRoot & PTY (5 tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "vroot.read", category: .vroot, backend: .zerophoenix, title: "Read Virtual / Host File",
+        toolName: "vroot.read",
+        actionFlow: "Reads Relative Path from VirtualRoot overlay (falling back to Host Root)",
+        expectedOutcome: "Outputs file contents (redacted if sensitive)",
+        prereqs: nil,
+        arg1Label: "Relative Path", arg1Placeholder: "zerophoenix.cpp",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "zerophoenix.cpp", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "vroot.write", category: .vroot, backend: .zerophoenix, title: "Write Overlay File",
+        toolName: "vroot.write",
+        actionFlow: "Writes Content to Relative Path inside isolated VirtualRoot overlay",
+        expectedOutcome: "Stages file in overlay without modifying host disk until committed",
+        prereqs: nil,
+        arg1Label: "Relative Path", arg1Placeholder: "notes.txt",
+        arg2Label: "Content", arg2Placeholder: "Hello", defaultArg1: "notes.txt", defaultArg2: "ZeroPhoenix overlay note", pickerMode: .none),
+    ZpxToolSpec(
+        id: "vroot.diff", category: .vroot, backend: .zerophoenix, title: "Pending Overlay Diff",
+        toolName: "vroot.diff",
+        actionFlow: "Compares VirtualRoot overlay files against Host Root",
+        expectedOutcome: "Lists all staged/modified files pending commit",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "vroot.commit", category: .vroot, backend: .zerophoenix, title: "Commit Overlay to Host",
+        toolName: "vroot.commit",
+        actionFlow: "Atomically copies staged overlay files into Host Root",
+        expectedOutcome: "Persists overlay changes to workspace (requires Unrestricted or Lease)",
+        prereqs: "Requires Unrestricted toggle or FsCommitHost lease",
+        arg1Label: "Confirm / Filter", arg1Placeholder: "(optional)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pty.exec", category: .vroot, backend: .zerophoenix, title: "PTY Shell Exec",
+        toolName: "pty.exec",
+        actionFlow: "Spawns Binary Name with Command Line inside forkpty() pseudo-terminal",
+        expectedOutcome: "Captures stdout/stderr and exit code",
+        prereqs: nil,
+        arg1Label: "Binary Name", arg1Placeholder: "ls",
+        arg2Label: "Command Line", arg2Placeholder: "ls -la", defaultArg1: "ls", defaultArg2: "ls -la", pickerMode: .none),
+
+    // =========================================================================
+    // 11. Audit & Telemetry (2 tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "audit.json", category: .system, backend: .zerophoenix, title: "PropertyBroker Audit JSON",
+        toolName: "audit.json",
+        actionFlow: "Serializes PropertyBroker authorization decisions for this run",
+        expectedOutcome: "Outputs JSON array of allowed/denied policy checks",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "metrics.snapshot", category: .system, backend: .zerophoenix, title: "RED Telemetry Snapshot",
+        toolName: "metrics.snapshot",
+        actionFlow: "Reads ObservabilityMetrics (Requests, Errors, Denials, Max Duration)",
+        expectedOutcome: "Outputs reqs, errors, denials, and max_us counters",
+        prereqs: nil,
+        arg1Label: "Filter", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none)
+]
+
+struct QuickBarItem: Identifiable {
+    let id: String
+    let label: String
+    let icon: String
+    let toolId: String
+    let autoRun: Bool
+}
+
+let kQuickBarItems: [QuickBarItem] = [
+    QuickBarItem(id: "qb.ai", label: "AI Goal", icon: "sparkles", toolId: "auto", autoRun: false),
+    QuickBarItem(id: "qb.omni_status", label: "Omni Status", icon: "wrench.and.screwdriver", toolId: "omni.status", autoRun: true),
+    QuickBarItem(id: "qb.adb", label: "ADB Devices", icon: "candybarphone", toolId: "omni.adb_devices", autoRun: true),
+    QuickBarItem(id: "qb.fastboot", label: "Fastboot", icon: "bolt.horizontal.circle", toolId: "omni.fastboot_devices", autoRun: true),
+    QuickBarItem(id: "qb.activate", label: "Activate iOS", icon: "iphone.radiowaves.left.and.right", toolId: "ios.activate", autoRun: true),
+    QuickBarItem(id: "qb.actstate", label: "Act. State", icon: "checkmark.seal", toolId: "ios.activation_state", autoRun: true),
+    QuickBarItem(id: "qb.pair", label: "Pair iOS", icon: "link.badge.plus", toolId: "ios.pair", autoRun: true),
+    QuickBarItem(id: "qb.usb", label: "USB Scan", icon: "cable.connector", toolId: "usb.scan_bus", autoRun: true),
+    QuickBarItem(id: "qb.ingest", label: "Ingest Dir", icon: "folder.badge.plus", toolId: "cpg.ingest_dir", autoRun: true),
+    QuickBarItem(id: "qb.hotspots", label: "Hotspots", icon: "flame", toolId: "cpg.hotspots", autoRun: true),
+    QuickBarItem(id: "qb.secrets", label: "Secrets", icon: "key", toolId: "sec.secrets", autoRun: true),
+    QuickBarItem(id: "qb.disasm", label: "x86 Disasm", icon: "cpu", toolId: "disasm.x86", autoRun: true),
+    QuickBarItem(id: "qb.audit", label: "Audit Log", icon: "doc.text.magnifyingglass", toolId: "audit.json", autoRun: true)
+]
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        true
+    }
+}
+
+@MainActor
+final class ZeroPhoenixRunner: ObservableObject {
+    @Published var binaryPath: String
+    @Published var omniRescuePath: String
+    @Published var platformToolsDir: String
+    @Published var workspaceDir: String
+    @Published var statePath: String
+
+    @Published var searchQuery: String = ""
+    @Published var selectedCategory: ZpxCategory = .omni
+    @Published var selectedTool: ZpxToolSpec = kZpxTools.first(where: { $0.id == "omni.status" })!
+    @Published var arg1: String = ""
+    @Published var arg2: String = ""
+    @Published var outputText: String = "Ready (\(kZpxTools.count) defined actions across ZeroPhoenix + OmniDiagSuite). Pick any item to inspect its Item → Action → Outcome."
+    @Published var isRunning: Bool = false
+    @Published var lastExitCode: Int32 = 0
+    @Published var showSettingsSheet: Bool = false
+
+    // Internal PropertyBroker Unrestricted Mode
+    @Published var unrestrictedMode: Bool = false
+
+    // AI Assist endpoint configuration
+    @Published var llmHost: String = "127.0.0.1"
+    @Published var llmPort: String = "11434"
+    @Published var llmModel: String = "qwen2.5-coder:7b"
+    @Published var llmPath: String = "/v1/chat/completions"
+    @Published var aiStatusText: String = "Untested"
+
+    var hasITerm2: Bool {
+        FileManager.default.fileExists(atPath: "/Applications/iTerm.app")
+            || NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.googlecode.iterm2") != nil
+    }
+
+    init() {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let fm = FileManager.default
+        let bundleBinDir = Bundle.main.executableURL?.deletingLastPathComponent()
+        let bundleParentDir = Bundle.main.bundleURL.deletingLastPathComponent()
+
+        // Locate zerophoenix (prefer bundled binary inside ZeroPhoenix.app/Contents/MacOS)
+        let bundledZero = bundleBinDir?.appendingPathComponent("zerophoenix").path ?? ""
+        let bundleSibling = bundleParentDir.appendingPathComponent("zerophoenix").path
+        let desktopZero = home.appendingPathComponent("Desktop/ZeroPhoenix/zerophoenix").path
+        if fm.isExecutableFile(atPath: bundledZero) {
+            self.binaryPath = bundledZero
+        } else if fm.isExecutableFile(atPath: bundleSibling) {
+            self.binaryPath = bundleSibling
+        } else if fm.isExecutableFile(atPath: desktopZero) {
+            self.binaryPath = desktopZero
+        } else if fm.isExecutableFile(atPath: "/opt/homebrew/bin/zerophoenix") {
+            self.binaryPath = "/opt/homebrew/bin/zerophoenix"
+        } else {
+            self.binaryPath = "/usr/local/bin/zerophoenix"
+        }
+
+        // Locate OmniRescueCpp (prefer bundled binary inside ZeroPhoenix.app/Contents/MacOS)
+        let bundledOmni = bundleBinDir?.appendingPathComponent("omnirescue").path ?? ""
+        let omniDefault = home.appendingPathComponent("Desktop/Organized Desktop/Projects/OmniDiagSuite/OmniRescueCpp/omnirescue").path
+        if fm.isExecutableFile(atPath: bundledOmni) {
+            self.omniRescuePath = bundledOmni
+        } else if fm.isExecutableFile(atPath: omniDefault) {
+            self.omniRescuePath = omniDefault
+        } else if fm.isExecutableFile(atPath: "/opt/homebrew/bin/omnirescue") {
+            self.omniRescuePath = "/opt/homebrew/bin/omnirescue"
+        } else {
+            self.omniRescuePath = omniDefault
+        }
+
+        // Locate Android platform-tools
+        let desktopPT = home.appendingPathComponent("Desktop/platform-tools").path
+        let downloadsPT = home.appendingPathComponent("Downloads/platform-tools").path
+        if fm.isExecutableFile(atPath: "\(desktopPT)/adb") {
+            self.platformToolsDir = desktopPT
+        } else if fm.isExecutableFile(atPath: "\(downloadsPT)/adb") {
+            self.platformToolsDir = downloadsPT
+        } else if fm.isExecutableFile(atPath: "/opt/homebrew/bin/adb") {
+            self.platformToolsDir = "/opt/homebrew/bin"
+        } else {
+            self.platformToolsDir = downloadsPT
+        }
+
+        // Workspace
+        let bundleParent = bundleParentDir.path
+        let desktopDir = home.appendingPathComponent("Desktop").path
+        let zeroDir = home.appendingPathComponent("Desktop/ZeroPhoenix").path
+        if bundleParent != "/" && bundleParent != "/Applications" && fm.fileExists(atPath: bundleParent) {
+            self.workspaceDir = bundleParent
+        } else if fm.fileExists(atPath: zeroDir) {
+            self.workspaceDir = zeroDir
+        } else {
+            self.workspaceDir = desktopDir
+        }
+        self.statePath = fm.temporaryDirectory.appendingPathComponent("zerophoenix_gui_cpg.snap").path
+    }
+
+    func applyLlmPreset(host: String = "127.0.0.1", port: String, model: String) {
+        llmHost = host
+        llmPort = port
+        llmModel = model
+        llmPath = "/v1/chat/completions"
+        testLlmConnection()
+    }
+
+    func testLlmConnection() {
+        let urlStr = "http://\(llmHost):\(llmPort)/v1/models"
+        guard let url = URL(string: urlStr) else {
+            aiStatusText = "Invalid URL"
+            return
+        }
+        aiStatusText = "Checking…"
+        Task {
+            var req = URLRequest(url: url, timeoutInterval: 2.5)
+            req.httpMethod = "GET"
+            do {
+                let (data, resp) = try await URLSession.shared.data(for: req)
+                let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+                if (200..<300).contains(code) {
+                    let preview = String(data: data, encoding: .utf8)?.prefix(120) ?? ""
+                    aiStatusText = "Online (HTTP \(code))"
+                    if preview.contains("\"id\"") {
+                        // Keep concise status
+                    }
+                } else {
+                    aiStatusText = "HTTP \(code)"
+                }
+            } catch {
+                aiStatusText = "Offline (\(llmHost):\(llmPort))"
+            }
+        }
+    }
+
+    func selectCategory(_ category: ZpxCategory) {
+        selectedCategory = category
+        if let first = kZpxTools.first(where: { $0.category == category }) {
+            selectTool(first)
+        }
+    }
+
+    func selectTool(_ tool: ZpxToolSpec, autoRun: Bool = false) {
+        selectedCategory = tool.category
+        selectedTool = tool
+        arg1 = tool.defaultArg1
+        arg2 = tool.defaultArg2
+        if autoRun {
+            runCurrentTool()
+        }
+    }
+
+    func triggerQuickBar(_ item: QuickBarItem) {
+        guard let tool = kZpxTools.first(where: { $0.id == item.toolId }) else { return }
+        selectTool(tool, autoRun: item.autoRun)
+    }
+
+    func browseBinary() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.prompt = "Select zerophoenix"
+        if panel.runModal() == .OK, let url = panel.url {
+            binaryPath = url.path
+        }
+    }
+
+    func browseOmniRescue() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.prompt = "Select omnirescue"
+        if panel.runModal() == .OK, let url = panel.url {
+            omniRescuePath = url.path
+        }
+    }
+
+    func browseWorkspace() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.prompt = "Choose Workspace"
+        if panel.runModal() == .OK, let url = panel.url {
+            workspaceDir = url.path
+        }
+    }
+
+    func browseArg1(directories: Bool) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = !directories
+        panel.canChooseDirectories = directories
+        panel.directoryURL = URL(fileURLWithPath: workspaceDir)
+        if panel.runModal() == .OK, let url = panel.url {
+            arg1 = url.path
+        }
+    }
+
+    func resetGraphState() {
+        try? FileManager.default.removeItem(atPath: statePath)
+        outputText = "Cleared persisted CPG snapshot at \(statePath)."
+        lastExitCode = 0
+    }
+
+    func askAiAboutCurrentOutput() {
+        guard let autoTool = kZpxTools.first(where: { $0.id == "auto" }) else { return }
+        let snippet = String(outputText.prefix(2500))
+        let prompt = "Analyze this \(selectedTool.title) [\(selectedTool.toolName)] output and recommend next engineering/diagnostic steps:\n\n\(snippet)"
+        selectTool(autoTool)
+        arg1 = prompt
+        runCurrentTool()
+    }
+
+    private func shellQuote(_ s: String) -> String {
+        "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
+    }
+
+    func buildShellCommandForCurrentTool() -> String {
+        let cdPrefix = "cd \(shellQuote(workspaceDir)) && "
+        let envPrefix = "PATH=\"\(platformToolsDir):/opt/homebrew/bin:/usr/local/bin:$PATH\" "
+        switch selectedTool.backend {
+        case .zerophoenix:
+            var parts = [shellQuote(binaryPath)]
+            if unrestrictedMode { parts.append("--unrestricted") }
+            parts.append(contentsOf: ["--state", shellQuote(statePath), "--cmd", shellQuote(selectedTool.toolName)])
+            if !arg1.isEmpty { parts.append(shellQuote(arg1)) }
+            if !arg2.isEmpty { parts.append(shellQuote(arg2)) }
+            return cdPrefix + envPrefix + parts.joined(separator: " ")
+        case .omnirescue:
+            var parts = [shellQuote(omniRescuePath), shellQuote(selectedTool.toolName)]
+            if !arg1.trimmingCharacters(in: .whitespaces).isEmpty {
+                parts.append(contentsOf: arg1.split(separator: " ").map { shellQuote(String($0)) })
+            }
+            if !arg2.trimmingCharacters(in: .whitespaces).isEmpty {
+                parts.append(contentsOf: arg2.split(separator: " ").map { shellQuote(String($0)) })
+            }
+            return cdPrefix + parts.joined(separator: " ")
+        case .adb:
+            let exe = "\(platformToolsDir)/adb"
+            let args = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            return cdPrefix + shellQuote(exe) + (args.isEmpty ? "" : " " + args)
+        case .fastboot:
+            let exe = "\(platformToolsDir)/fastboot"
+            let args = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            return cdPrefix + shellQuote(exe) + (args.isEmpty ? "" : " " + args)
+        }
+    }
+
+    func runInITerm2(commandOverride: String? = nil) {
+        let cmd = commandOverride ?? buildShellCommandForCurrentTool()
+        let escapedCmd = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let script: String
+        if hasITerm2 {
+            script = """
+            tell application "iTerm"
+                activate
+                if (count of windows) = 0 then
+                    create window with default profile
+                else
+                    tell current window to create tab with default profile
+                end if
+                tell current session of current window
+                    write text "\(escapedCmd)"
+                end tell
+            end tell
+            """
+        } else {
+            script = """
+            tell application "Terminal"
+                activate
+                do script "\(escapedCmd)"
+            end tell
+            """
+        }
+
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        proc.arguments = ["-e", script]
+        let errPipe = Pipe()
+        proc.standardError = errPipe
+        do {
+            try proc.run()
+            proc.waitUntilExit()
+            if proc.terminationStatus != 0 {
+                let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                outputText = "Terminal launch error: \(err)"
+                lastExitCode = proc.terminationStatus
+            } else {
+                outputText = "Dispatched to \(hasITerm2 ? "iTerm2" : "Terminal.app (iTerm2 not installed)"):\n\(cmd)"
+                lastExitCode = 0
+            }
+        } catch {
+            outputText = "Failed to launch terminal: \(error.localizedDescription)"
+            lastExitCode = -1
+        }
+    }
+
+    func openInteractiveReplInITerm2() {
+        let cmd = "cd \(shellQuote(workspaceDir)) && \(shellQuote(binaryPath)) --state \(shellQuote(statePath))"
+        runInITerm2(commandOverride: cmd)
+    }
+
+    func runCurrentTool() {
+        switch selectedTool.backend {
+        case .zerophoenix:
+            var args: [String] = []
+            if unrestrictedMode { args.append("--unrestricted") }
+            args.append(contentsOf: ["--state", statePath, "--cmd", selectedTool.toolName, arg1, arg2])
+            execute(executable: binaryPath, arguments: args)
+        case .omnirescue:
+            var args: [String] = [selectedTool.toolName]
+            let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !a1.isEmpty {
+                args.append(contentsOf: a1.split(separator: " ").map(String.init))
+            }
+            let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !a2.isEmpty {
+                args.append(contentsOf: a2.split(separator: " ").map(String.init))
+            }
+            execute(executable: omniRescuePath, arguments: args)
+        case .adb:
+            let exe = "\(platformToolsDir)/adb"
+            let args = arg1.split(separator: " ").map(String.init)
+            execute(executable: exe, arguments: args.isEmpty ? ["devices", "-l"] : args)
+        case .fastboot:
+            let exe = "\(platformToolsDir)/fastboot"
+            let args = arg1.split(separator: " ").map(String.init)
+            execute(executable: exe, arguments: args.isEmpty ? ["devices"] : args)
+        }
+    }
+
+    func runSelfTests() {
+        execute(executable: binaryPath, arguments: ["--test"])
+    }
+
+    private func execute(executable: String, arguments: [String]) {
+        let cwd = workspaceDir
+        let ptDir = platformToolsDir
+        let envHost = llmHost
+        let envPort = llmPort
+        let envModel = llmModel
+        let envPath = llmPath
+        let isUnrestricted = unrestrictedMode
+
+        guard FileManager.default.isExecutableFile(atPath: executable) else {
+            outputText = "Error: Executable not found or not executable at:\n\(executable)\n\nOpen Paths & Settings to verify the path."
+            lastExitCode = -1
+            return
+        }
+
+        isRunning = true
+        outputText = "Running \(selectedTool.title) [\(selectedTool.toolName)]…"
+
+        Task.detached(priority: .userInitiated) {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: executable)
+            process.arguments = arguments
+            process.currentDirectoryURL = URL(fileURLWithPath: cwd)
+
+            var env = ProcessInfo.processInfo.environment
+            let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+            env["PATH"] = "\(ptDir):/opt/homebrew/bin:/usr/local/bin:" + currentPath
+            env["ZPX_LLM_HOST"] = envHost
+            env["ZPX_LLM_PORT"] = envPort
+            env["ZPX_LLM_MODEL"] = envModel
+            env["ZPX_LLM_PATH"] = envPath
+            env["ZPX_UNRESTRICTED"] = isUnrestricted ? "1" : "0"
+            process.environment = env
+
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            process.standardError = pipe
+
+            do {
+                try process.run()
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                process.waitUntilExit()
+                let text = String(data: data, encoding: .utf8) ?? "<non-UTF8 output>"
+                let status = process.terminationStatus
+                await MainActor.run {
+                    self.outputText = text.isEmpty ? "(no output)" : text
+                    self.lastExitCode = status
+                    self.isRunning = false
+                }
+            } catch {
+                await MainActor.run {
+                    self.outputText = "Failed to launch process: \(error.localizedDescription)"
+                    self.lastExitCode = -1
+                    self.isRunning = false
+                }
+            }
+        }
+    }
+}
+
+struct SettingsSheetView: View {
+    @ObservedObject var runner: ZeroPhoenixRunner
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Paths, Engines & AI Configuration")
+                .font(.title3.bold())
+
+            GroupBox("Core Binaries & Workspace") {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("ZeroPhoenix:").font(.caption.bold()).frame(width: 96, alignment: .leading)
+                        TextField("zerophoenix path", text: $runner.binaryPath).textFieldStyle(.roundedBorder)
+                        Button("Browse…") { runner.browseBinary() }
+                    }
+                    HStack {
+                        Text("OmniRescue:").font(.caption.bold()).frame(width: 96, alignment: .leading)
+                        TextField("omnirescue path", text: $runner.omniRescuePath).textFieldStyle(.roundedBorder)
+                        Button("Browse…") { runner.browseOmniRescue() }
+                    }
+                    HStack {
+                        Text("platform-tools:").font(.caption.bold()).frame(width: 96, alignment: .leading)
+                        TextField("adb / fastboot dir", text: $runner.platformToolsDir).textFieldStyle(.roundedBorder)
+                    }
+                    HStack {
+                        Text("Workspace:").font(.caption.bold()).frame(width: 96, alignment: .leading)
+                        TextField("Working directory", text: $runner.workspaceDir).textFieldStyle(.roundedBorder)
+                        Button("Folder…") { runner.browseWorkspace() }
+                    }
+                }
+                .padding(6)
+            }
+
+            GroupBox("Local AI Assist (OpenAI-Compatible)") {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Host / Port:").font(.caption.bold()).frame(width: 96, alignment: .leading)
+                        TextField("127.0.0.1", text: $runner.llmHost).textFieldStyle(.roundedBorder)
+                        TextField("11434", text: $runner.llmPort).textFieldStyle(.roundedBorder).frame(width: 80)
+                        Button("Test") { runner.testLlmConnection() }
+                        Text(runner.aiStatusText).font(.caption).foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("Model:").font(.caption.bold()).frame(width: 96, alignment: .leading)
+                        TextField("qwen2.5-coder:7b", text: $runner.llmModel).textFieldStyle(.roundedBorder)
+                        Button("Ollama") { runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b") }
+                        Button("llama.cpp") { runner.applyLlmPreset(port: "8080", model: "local-model") }
+                        Button("MLX") { runner.applyLlmPreset(port: "1234", model: "local-model") }
+                    }
+                }
+                .padding(6)
+            }
+
+            HStack {
+                Button("Reset CPG Snapshot") { runner.resetGraphState() }
+                Spacer()
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(20)
+        .frame(width: 620)
+    }
+}
+
+struct ContentView: View {
+    @ObservedObject var runner: ZeroPhoenixRunner
+
+    var filteredTools: [ZpxToolSpec] {
+        let q = runner.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if q.isEmpty {
+            return kZpxTools.filter { $0.category == runner.selectedCategory }
+        }
+        return kZpxTools.filter {
+            $0.title.lowercased().contains(q)
+                || $0.toolName.lowercased().contains(q)
+                || $0.actionFlow.lowercased().contains(q)
+                || $0.expectedOutcome.lowercased().contains(q)
+        }
+    }
+
+    var body: some View {
+        NavigationSplitView {
+            List(ZpxCategory.allCases, selection: Binding(
+                get: { runner.selectedCategory },
+                set: { if let cat = $0 { runner.selectCategory(cat) } }
+            )) { category in
+                let count = kZpxTools.filter { $0.category == category }.count
+                HStack {
+                    Label(category.rawValue, systemImage: category.icon)
+                    Spacer()
+                    Text("\(count)")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                }
+                .help(category.summary)
+                .tag(category)
+            }
+            .navigationTitle("ZeroPhoenix + Omni")
+            .frame(minWidth: 225)
+        } content: {
+            VStack(spacing: 0) {
+                TextField("Search \(kZpxTools.count) actions or outcomes…", text: $runner.searchQuery)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(8)
+                Text(runner.selectedCategory.summary)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 6)
+                Divider()
+                List(filteredTools, selection: Binding(
+                    get: { runner.selectedTool },
+                    set: { if let tool = $0 { runner.selectTool(tool) } }
+                )) { tool in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack {
+                            Text(tool.title).font(.headline)
+                            Spacer()
+                            if tool.backend == .omnirescue {
+                                Text("OMNI").font(.caption2.bold()).foregroundStyle(.cyan)
+                            } else if tool.backend == .adb || tool.backend == .fastboot {
+                                Text("USB").font(.caption2.bold()).foregroundStyle(.mint)
+                            }
+                        }
+                        Text(tool.toolName)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                        Text("→ \(tool.expectedOutcome)")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+                    .padding(.vertical, 3)
+                    .tag(tool)
+                }
+            }
+            .navigationTitle(runner.searchQuery.isEmpty ? runner.selectedCategory.rawValue : "Search Results")
+            .frame(minWidth: 280)
+        } detail: {
+            VStack(alignment: .leading, spacing: 10) {
+                // Clean Top Status & Control Header
+                HStack(spacing: 8) {
+                    Menu {
+                        ForEach(ZpxCategory.allCases) { cat in
+                            Menu("\(cat.rawValue) (\(kZpxTools.filter { $0.category == cat }.count))") {
+                                ForEach(kZpxTools.filter { $0.category == cat }) { tool in
+                                    Button("\(tool.title)  →  \(tool.expectedOutcome)") {
+                                        runner.selectTool(tool)
+                                    }
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "line.3.horizontal.decrease.circle")
+                            Text("All Actions (\(kZpxTools.count))")
+                                .fontWeight(.semibold)
+                            Image(systemName: "chevron.down")
+                                .font(.caption)
+                        }
+                    }
+                    .menuStyle(.borderedButton)
+
+                    Spacer()
+
+                    Button {
+                        runner.runInITerm2()
+                    } label: {
+                        Label(runner.hasITerm2 ? "Run in iTerm2" : "Run in Terminal", systemImage: "terminal.fill")
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Opens this exact command in an interactive iTerm2 tab (or Terminal.app)")
+
+                    Button {
+                        runner.askAiAboutCurrentOutput()
+                    } label: {
+                        Label("Ask AI", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(runner.isRunning)
+                    .help("Sends current output to local LLM AI Assist for analysis")
+
+                    Toggle(isOn: $runner.unrestrictedMode) {
+                        Label(
+                            runner.unrestrictedMode ? "Unrestricted" : "Policy Broker",
+                            systemImage: runner.unrestrictedMode ? "lock.open.fill" : "lock.fill"
+                        )
+                        .font(.caption.bold())
+                        .foregroundStyle(runner.unrestrictedMode ? .orange : .green)
+                    }
+                    .toggleStyle(.switch)
+
+                    Button {
+                        runner.showSettingsSheet = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .buttonStyle(.bordered)
+                    .help("Configure binary paths, OmniRescue, platform-tools, and AI Assist")
+
+                    Button(action: { runner.runCurrentTool() }) {
+                        Label(runner.isRunning ? "Running…" : "Run", systemImage: "play.fill")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut("r", modifiers: .command)
+                    .disabled(runner.isRunning)
+                }
+
+                // Compact AI Assist & Environment Strip
+                HStack(spacing: 8) {
+                    Text("AI:").font(.caption.bold()).foregroundStyle(.secondary)
+                    TextField("Host", text: $runner.llmHost)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(.caption, design: .monospaced))
+                        .frame(width: 95)
+                    TextField("Port", text: $runner.llmPort)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(.caption, design: .monospaced))
+                        .frame(width: 55)
+                    TextField("Model", text: $runner.llmModel)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(.caption, design: .monospaced))
+                    Button("Ollama") { runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b") }
+                        .font(.caption)
+                    Button("llama.cpp") { runner.applyLlmPreset(port: "8080", model: "local-model") }
+                        .font(.caption)
+                    Button("Test") { runner.testLlmConnection() }
+                        .font(.caption)
+                    Text(runner.aiStatusText)
+                        .font(.caption2)
+                        .foregroundStyle(runner.aiStatusText.hasPrefix("Online") ? .green : .secondary)
+                }
+
+                // Quick-Click Bar
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(kQuickBarItems) { item in
+                            let spec = kZpxTools.first(where: { $0.id == item.toolId })
+                            Button {
+                                runner.triggerQuickBar(item)
+                            } label: {
+                                Label(item.label, systemImage: item.icon)
+                                    .font(.caption)
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(runner.selectedTool.id == item.toolId ? .accentColor : .secondary)
+                            .help(spec.map { "\($0.title): \($0.actionFlow) → \($0.expectedOutcome)" } ?? item.label)
+                            .disabled(runner.isRunning)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+
+                // Clear Item -> Action -> Outcome Card
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top, spacing: 6) {
+                        Text("Item:").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 66, alignment: .leading)
+                        Text("\(runner.selectedTool.title) (\(runner.selectedTool.toolName))").font(.caption.bold())
+                    }
+                    HStack(alignment: .top, spacing: 6) {
+                        Text("Action:").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 66, alignment: .leading)
+                        Text(runner.selectedTool.actionFlow).font(.caption)
+                    }
+                    HStack(alignment: .top, spacing: 6) {
+                        Text("Outcome:").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 66, alignment: .leading)
+                        Text(runner.selectedTool.expectedOutcome).font(.caption).foregroundStyle(.green)
+                    }
+                    if let req = runner.selectedTool.prereqs {
+                        HStack(alignment: .top, spacing: 6) {
+                            Text("Requires:").font(.caption.bold()).foregroundStyle(.orange).frame(width: 66, alignment: .leading)
+                            Text(req).font(.caption).foregroundStyle(.orange)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(10)
+                .background(Color.secondary.opacity(0.10))
+                .cornerRadius(8)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(runner.selectedTool.arg1Label)
+                            .font(.caption.bold())
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        if runner.selectedTool.pickerMode != .none {
+                            Button(runner.selectedTool.pickerMode == .directory ? "Pick Folder…" : "Pick File…") {
+                                runner.browseArg1(directories: runner.selectedTool.pickerMode == .directory)
+                            }
+                            .font(.caption)
+                        }
+                    }
+                    TextEditor(text: $runner.arg1)
+                        .font(.system(.body, design: .monospaced))
+                        .frame(minHeight: 54, maxHeight: 92)
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
+                }
+
+                if let a2Label = runner.selectedTool.arg2Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(a2Label)
+                            .font(.caption.bold())
+                            .foregroundStyle(.secondary)
+                        TextField(runner.selectedTool.arg2Placeholder ?? "", text: $runner.arg2)
+                            .textFieldStyle(.roundedBorder)
+                            .font(.system(.body, design: .monospaced))
+                    }
+                }
+
+                HStack {
+                    Text("Output")
+                        .font(.caption.bold())
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Copy") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(runner.outputText, forType: .string)
+                    }
+                    .font(.caption)
+                    Button("Clear") { runner.outputText = "" }
+                        .font(.caption)
+                    Text("Exit: \(runner.lastExitCode)")
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(runner.lastExitCode == 0 ? .green : .red)
+                }
+
+                ScrollView {
+                    Text(runner.outputText)
+                        .font(.system(.body, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                }
+                .background(Color(nsColor: .textBackgroundColor))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.25)))
+            }
+            .padding(16)
+            .frame(minWidth: 640, minHeight: 670)
+            .sheet(isPresented: $runner.showSettingsSheet) {
+                SettingsSheetView(runner: runner)
+            }
+        }
+    }
+}
+
+@main
+struct ZeroPhoenixApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
+    @StateObject private var runner = ZeroPhoenixRunner()
+
+    private func categoryMenu(_ cat: ZpxCategory) -> some View {
+        Menu(cat.rawValue) {
+            ForEach(kZpxTools.filter { $0.category == cat }) { tool in
+                Button("\(tool.title)  →  \(tool.expectedOutcome)") {
+                    runner.selectTool(tool)
+                }
+            }
+        }
+    }
+
+    var body: some Scene {
+        WindowGroup("ZeroPhoenix + OmniDiag") {
+            ContentView(runner: runner)
+                .preferredColorScheme(.dark)
+        }
+        .defaultSize(width: 1300, height: 840)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Choose Workspace Folder…") { runner.browseWorkspace() }
+                    .keyboardShortcut("o", modifiers: .command)
+                Button("Paths & AI Settings…") { runner.showSettingsSheet = true }
+                    .keyboardShortcut(",", modifiers: .command)
+                Divider()
+                Button("Reset Persisted CPG State") { runner.resetGraphState() }
+                    .keyboardShortcut("k", modifiers: .command)
+            }
+
+            CommandMenu("iTerm2 & AI") {
+                Button("Run Current Action in iTerm2") { runner.runInITerm2() }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Open ZeroPhoenix REPL in iTerm2") { runner.openInteractiveReplInITerm2() }
+                Divider()
+                Button("Autonomous Local LLM Goal  →  Multi-tool analysis") {
+                    if let t = kZpxTools.first(where: { $0.id == "auto" }) {
+                        runner.selectTool(t)
+                    }
+                }
+                Button("Ask AI About Current Output") { runner.askAiAboutCurrentOutput() }
+                Button("Test Local LLM Connection") { runner.testLlmConnection() }
+                Divider()
+                Button("Preset: Ollama (127.0.0.1:11434)") {
+                    runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b")
+                }
+                Button("Preset: llama.cpp (127.0.0.1:8080)") {
+                    runner.applyLlmPreset(port: "8080", model: "local-model")
+                }
+                Button("Preset: MLX / LM Studio (127.0.0.1:1234)") {
+                    runner.applyLlmPreset(port: "1234", model: "local-model")
+                }
+            }
+
+            CommandMenu("Code & Disasm") {
+                categoryMenu(.cpg)
+                categoryMenu(.security)
+                categoryMenu(.disasm)
+                categoryMenu(.cdt)
+            }
+
+            CommandMenu("OmniDiag & Devices") {
+                categoryMenu(.omni)
+                categoryMenu(.ios)
+                categoryMenu(.usb)
+                categoryMenu(.forensics)
+            }
+
+            CommandMenu("VRoot & System") {
+                Toggle("Internal Policy: Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
+                Divider()
+                categoryMenu(.vroot)
+                categoryMenu(.system)
+                Divider()
+                Button("Run Self-Test Suite") { runner.runSelfTests() }
+                    .keyboardShortcut("t", modifiers: .command)
+                Button("Clear Output") { runner.outputText = "" }
+                    .keyboardShortcut("l", modifiers: .command)
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+.DS_Store
+zerophoenix
+*.app/
+*.snap
+*.o
+*.dSYM/
