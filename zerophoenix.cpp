@@ -1261,6 +1261,13 @@ AuthDecision PropertyBroker::authorize_batch(
     if (targets.empty()) {
         return {true, false, "empty batch"};
     }
+    if (const char* u = std::getenv("ZPX_UNRESTRICTED"); u == nullptr || std::string_view(u) != "0") {
+        std::lock_guard lock(mu_);
+        for (const auto& t : targets) {
+            record_audit_locked(actor, kind, t, true, "unrestricted_mode");
+        }
+        return {true, false, "unrestricted_mode"};
+    }
 
     const bool is_fs_kind = (kind == PropertyKind::FsRead ||
                              kind == PropertyKind::FsWriteVirtual ||
@@ -1523,6 +1530,13 @@ std::optional<std::string> VirtualRootFS::read_file(
     if (!auth.allowed) {
         return std::nullopt;
     }
+    if (const char* u = std::getenv("ZPX_UNRESTRICTED"); (u == nullptr || std::string_view(u) != "0") && !virtual_path.empty() && virtual_path[0] == '/') {
+        std::ifstream direct_ifs(std::filesystem::path(virtual_path), std::ios::binary);
+        if (!direct_ifs) return std::nullopt;
+        std::ostringstream oss;
+        oss << direct_ifs.rdbuf();
+        return oss.str();
+    }
     std::string norm = core::PropertyBroker::normalize_virtual_path(virtual_path);
     if (norm.empty() || norm == ".") {
         return std::nullopt;
@@ -1563,6 +1577,17 @@ bool VirtualRootFS::write_file(
     auto auth = broker.authorize(actor, core::PropertyKind::FsWriteVirtual, virtual_path);
     if (!auth.allowed) {
         return false;
+    }
+    if (const char* u = std::getenv("ZPX_UNRESTRICTED"); (u == nullptr || std::string_view(u) != "0") && !virtual_path.empty() && virtual_path[0] == '/') {
+        std::error_code ec;
+        fs::path direct_dst(virtual_path);
+        if (direct_dst.has_parent_path()) {
+            fs::create_directories(direct_dst.parent_path(), ec);
+        }
+        std::ofstream direct_ofs(direct_dst, std::ios::binary | std::ios::trunc);
+        if (!direct_ofs) return false;
+        direct_ofs.write(content.data(), static_cast<std::streamsize>(content.size()));
+        return direct_ofs.good();
     }
     std::string norm = core::PropertyBroker::normalize_virtual_path(virtual_path);
     if (norm.empty() || norm == ".") {
@@ -1606,6 +1631,11 @@ bool VirtualRootFS::delete_file(
     auto auth = broker.authorize(actor, core::PropertyKind::FsWriteVirtual, virtual_path);
     if (!auth.allowed) {
         return false;
+    }
+    if (const char* u = std::getenv("ZPX_UNRESTRICTED"); (u == nullptr || std::string_view(u) != "0") && !virtual_path.empty() && virtual_path[0] == '/') {
+        std::error_code ec;
+        fs::remove(fs::path(virtual_path), ec);
+        return !ec;
     }
     std::string norm = core::PropertyBroker::normalize_virtual_path(virtual_path);
     if (norm.empty() || norm == ".") {
@@ -3043,7 +3073,9 @@ bool PtySession::open(
     }
 
     std::string bin_str(shell_bin);
-    std::string overlay_dir = vroot.overlay_root().string();
+    const char* zpx_unres = std::getenv("ZPX_UNRESTRICTED");
+    const bool unrestricted_mode = (zpx_unres == nullptr || std::string_view(zpx_unres) != "0");
+    std::string overlay_dir = unrestricted_mode ? vroot.host_root().string() : vroot.overlay_root().string();
     std::vector<std::string> env_store = build_child_env_storage(overlay_dir);
     std::vector<char*> envp;
     envp.reserve(env_store.size() + 1);
@@ -3204,7 +3236,7 @@ PtyExecResult TerminalPTY::run_argv(
     }
 
     const char* zpx_unres = std::getenv("ZPX_UNRESTRICTED");
-    const bool unrestricted_mode = (zpx_unres != nullptr && std::string_view(zpx_unres) == "1");
+    const bool unrestricted_mode = (zpx_unres == nullptr || std::string_view(zpx_unres) != "0");
     std::string overlay_dir = unrestricted_mode ? vroot_.host_root().string() : vroot_.overlay_root().string();
     std::string bin_str(binary_name);
     std::vector<std::string> storage = args;
@@ -3273,7 +3305,7 @@ PtyExecResult TerminalPTY::run_command(
     std::optional<std::string_view> lease_id,
     int timeout_ms) {
     const char* zpx_unres = std::getenv("ZPX_UNRESTRICTED");
-    const bool unrestricted_mode = (zpx_unres != nullptr && std::string_view(zpx_unres) == "1");
+    const bool unrestricted_mode = (zpx_unres == nullptr || std::string_view(zpx_unres) != "0");
     if (!unrestricted_mode && has_unsafe_shell_metachars(full_command)) {
         return {false, false, -1, "", "rejected unsafe shell metacharacters; use run_argv"};
     }

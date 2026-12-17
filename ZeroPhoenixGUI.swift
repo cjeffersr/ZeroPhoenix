@@ -2641,6 +2641,128 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
+
+// =============================================================================
+// Theme System (4 Pro Command-Deck Themes)
+// =============================================================================
+enum ZpxThemeId: String, CaseIterable, Identifiable {
+    case phoenixEmber = "Phoenix Ember"
+    case cyberMatrix = "Cyber Matrix"
+    case cobaltStealth = "Cobalt Stealth"
+    case titaniumLight = "Titanium Light"
+
+    var id: String { rawValue }
+}
+
+struct ZpxTheme {
+    let id: ZpxThemeId
+    let colorScheme: ColorScheme
+    let bgCanvas: Color
+    let bgSidebar: Color
+    let bgSurface: Color
+    let bgElevated: Color
+    let bgConsole: Color
+    let border: Color
+    let accent: Color
+    let accentSecondary: Color
+    let success: Color
+    let warning: Color
+    let danger: Color
+    let textPrimary: Color
+    let textSecondary: Color
+
+    static func forId(_ id: ZpxThemeId) -> ZpxTheme {
+        switch id {
+        case .phoenixEmber:
+            return ZpxTheme(
+                id: id,
+                colorScheme: .dark,
+                bgCanvas: Color(red: 0.045, green: 0.052, blue: 0.075),
+                bgSidebar: Color(red: 0.062, green: 0.072, blue: 0.105),
+                bgSurface: Color(red: 0.085, green: 0.098, blue: 0.140),
+                bgElevated: Color(red: 0.115, green: 0.132, blue: 0.185),
+                bgConsole: Color(red: 0.030, green: 0.036, blue: 0.052),
+                border: Color(red: 0.22, green: 0.25, blue: 0.34).opacity(0.65),
+                accent: Color(red: 1.00, green: 0.36, blue: 0.18),
+                accentSecondary: Color(red: 0.00, green: 0.88, blue: 1.00),
+                success: Color(red: 0.18, green: 0.90, blue: 0.62),
+                warning: Color(red: 1.00, green: 0.72, blue: 0.18),
+                danger: Color(red: 1.00, green: 0.28, blue: 0.36),
+                textPrimary: Color(red: 0.95, green: 0.96, blue: 0.99),
+                textSecondary: Color(red: 0.62, green: 0.67, blue: 0.78)
+            )
+        case .cyberMatrix:
+            return ZpxTheme(
+                id: id,
+                colorScheme: .dark,
+                bgCanvas: Color(red: 0.025, green: 0.045, blue: 0.038),
+                bgSidebar: Color(red: 0.035, green: 0.065, blue: 0.052),
+                bgSurface: Color(red: 0.052, green: 0.092, blue: 0.075),
+                bgElevated: Color(red: 0.072, green: 0.125, blue: 0.100),
+                bgConsole: Color(red: 0.015, green: 0.028, blue: 0.022),
+                border: Color(red: 0.05, green: 0.55, blue: 0.35).opacity(0.45),
+                accent: Color(red: 0.00, green: 0.96, blue: 0.58),
+                accentSecondary: Color(red: 0.36, green: 0.90, blue: 0.95),
+                success: Color(red: 0.20, green: 1.00, blue: 0.55),
+                warning: Color(red: 0.98, green: 0.82, blue: 0.22),
+                danger: Color(red: 1.00, green: 0.30, blue: 0.35),
+                textPrimary: Color(red: 0.92, green: 1.00, blue: 0.96),
+                textSecondary: Color(red: 0.52, green: 0.76, blue: 0.65)
+            )
+        case .cobaltStealth:
+            return ZpxTheme(
+                id: id,
+                colorScheme: .dark,
+                bgCanvas: Color(red: 0.035, green: 0.050, blue: 0.095),
+                bgSidebar: Color(red: 0.050, green: 0.070, blue: 0.130),
+                bgSurface: Color(red: 0.075, green: 0.100, blue: 0.175),
+                bgElevated: Color(red: 0.105, green: 0.138, blue: 0.235),
+                bgConsole: Color(red: 0.022, green: 0.032, blue: 0.062),
+                border: Color(red: 0.22, green: 0.35, blue: 0.65).opacity(0.55),
+                accent: Color(red: 0.26, green: 0.56, blue: 1.00),
+                accentSecondary: Color(red: 0.68, green: 0.42, blue: 1.00),
+                success: Color(red: 0.20, green: 0.88, blue: 0.64),
+                warning: Color(red: 1.00, green: 0.74, blue: 0.24),
+                danger: Color(red: 1.00, green: 0.32, blue: 0.42),
+                textPrimary: Color(red: 0.95, green: 0.97, blue: 1.00),
+                textSecondary: Color(red: 0.60, green: 0.68, blue: 0.84)
+            )
+        case .titaniumLight:
+            return ZpxTheme(
+                id: id,
+                colorScheme: .light,
+                bgCanvas: Color(red: 0.945, green: 0.955, blue: 0.975),
+                bgSidebar: Color(red: 0.910, green: 0.925, blue: 0.955),
+                bgSurface: Color.white,
+                bgElevated: Color(red: 0.965, green: 0.972, blue: 0.988),
+                bgConsole: Color(red: 0.08, green: 0.10, blue: 0.14),
+                border: Color(red: 0.78, green: 0.82, blue: 0.89),
+                accent: Color(red: 0.88, green: 0.28, blue: 0.12),
+                accentSecondary: Color(red: 0.12, green: 0.45, blue: 0.90),
+                success: Color(red: 0.08, green: 0.62, blue: 0.38),
+                warning: Color(red: 0.82, green: 0.50, blue: 0.04),
+                danger: Color(red: 0.85, green: 0.16, blue: 0.22),
+                textPrimary: Color(red: 0.08, green: 0.11, blue: 0.18),
+                textSecondary: Color(red: 0.36, green: 0.42, blue: 0.52)
+            )
+        }
+    }
+}
+
+struct HostBinaryItem: Identifiable, Hashable {
+    let id: String
+    let name: String
+    let dir: String
+}
+
+struct CommandHistoryEntry: Identifiable, Hashable {
+    let id = UUID()
+    let label: String
+    let command: String
+    let exitCode: Int32
+    let durationMs: Int
+}
+
 @MainActor
 final class ZeroPhoenixRunner: ObservableObject {
     @Published var binaryPath: String
@@ -2649,17 +2771,29 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var workspaceDir: String
     @Published var statePath: String
 
+    @Published var themeId: ZpxThemeId = .phoenixEmber
+    var theme: ZpxTheme { ZpxTheme.forId(themeId) }
+
     @Published var searchQuery: String = ""
-    @Published var selectedCategory: ZpxCategory = .omni
-    @Published var selectedTool: ZpxToolSpec = kZpxTools.first(where: { $0.id == "omni.status" })!
-    @Published var arg1: String = ""
+    @Published var selectedCategory: ZpxCategory = .factory
+    @Published var selectedTool: ZpxToolSpec = kZpxTools.first(where: { $0.id == "factory.ios_diag_all" }) ?? kZpxTools[0]
+    @Published var arg1: String = "diagnostics_all"
     @Published var arg2: String = ""
-    @Published var outputText: String = "Ready (\(kZpxTools.count) defined actions across ZeroPhoenix + OmniDiagSuite). Pick any item to inspect its Item → Action → Outcome."
+    @Published var instantCommand: String = ""
+    @Published var outputText: String = "ZeroPhoenix Command Deck ready — \(kZpxTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems + full live host binary discovery (Unrestricted Host Mode active)."
     @Published var isRunning: Bool = false
     @Published var lastExitCode: Int32 = 0
+    @Published var lastDurationMs: Int = 0
     @Published var showSettingsSheet: Bool = false
+    @Published var showHostToolsSheet: Bool = false
+    @Published var wrapConsoleText: Bool = true
 
-    // Internal PropertyBroker Unrestricted Mode
+    // Live Host PATH Binaries (unlocks 1,000+ installed CLI tools)
+    @Published var hostBinaries: [HostBinaryItem] = []
+    @Published var hostBinarySearch: String = ""
+    @Published var commandHistory: [CommandHistoryEntry] = []
+
+    // Internal PropertyBroker Unrestricted Mode (default ON)
     @Published var unrestrictedMode: Bool = true
 
     // AI Assist endpoint configuration
@@ -2667,7 +2801,7 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var llmPort: String = "11434"
     @Published var llmModel: String = "qwen2.5-coder:7b"
     @Published var llmPath: String = "/v1/chat/completions"
-    @Published var aiStatusText: String = "Untested"
+    @Published var aiStatusText: String = "Ready"
 
     var hasITerm2: Bool {
         FileManager.default.fileExists(atPath: "/Applications/iTerm.app")
@@ -2680,7 +2814,6 @@ final class ZeroPhoenixRunner: ObservableObject {
         let bundleBinDir = Bundle.main.executableURL?.deletingLastPathComponent()
         let bundleParentDir = Bundle.main.bundleURL.deletingLastPathComponent()
 
-        // Locate zerophoenix (prefer bundled binary inside ZeroPhoenix.app/Contents/MacOS)
         let bundledZero = bundleBinDir?.appendingPathComponent("zerophoenix").path ?? ""
         let bundleSibling = bundleParentDir.appendingPathComponent("zerophoenix").path
         let desktopZero = home.appendingPathComponent("Desktop/ZeroPhoenix/zerophoenix").path
@@ -2696,7 +2829,6 @@ final class ZeroPhoenixRunner: ObservableObject {
             self.binaryPath = "/usr/local/bin/zerophoenix"
         }
 
-        // Locate OmniRescueCpp (prefer bundled binary inside ZeroPhoenix.app/Contents/MacOS)
         let bundledOmni = bundleBinDir?.appendingPathComponent("omnirescue").path ?? ""
         let omniDefault = home.appendingPathComponent("Desktop/Organized Desktop/Projects/OmniDiagSuite/OmniRescueCpp/omnirescue").path
         if fm.isExecutableFile(atPath: bundledOmni) {
@@ -2709,7 +2841,6 @@ final class ZeroPhoenixRunner: ObservableObject {
             self.omniRescuePath = omniDefault
         }
 
-        // Locate Android platform-tools
         let desktopPT = home.appendingPathComponent("Desktop/platform-tools").path
         let downloadsPT = home.appendingPathComponent("Downloads/platform-tools").path
         if fm.isExecutableFile(atPath: "\(desktopPT)/adb") {
@@ -2722,7 +2853,6 @@ final class ZeroPhoenixRunner: ObservableObject {
             self.platformToolsDir = downloadsPT
         }
 
-        // Workspace
         let bundleParent = bundleParentDir.path
         let desktopDir = home.appendingPathComponent("Desktop").path
         let zeroDir = home.appendingPathComponent("Desktop/ZeroPhoenix").path
@@ -2734,6 +2864,41 @@ final class ZeroPhoenixRunner: ObservableObject {
             self.workspaceDir = desktopDir
         }
         self.statePath = fm.temporaryDirectory.appendingPathComponent("zerophoenix_gui_cpg.snap").path
+        scanHostBinaries()
+    }
+
+    func scanHostBinaries() {
+        let dirs = [
+            "/opt/homebrew/bin",
+            "/opt/homebrew/sbin",
+            "/usr/local/bin",
+            "/usr/bin",
+            "/bin",
+            "/usr/sbin",
+            "/sbin",
+            platformToolsDir
+        ]
+        Task.detached(priority: .utility) {
+            let fm = FileManager.default
+            var seen = Set<String>()
+            var items: [HostBinaryItem] = []
+            for dir in dirs {
+                guard let entries = try? fm.contentsOfDirectory(atPath: dir) else { continue }
+                for name in entries {
+                    if seen.contains(name) { continue }
+                    let full = (dir as NSString).appendingPathComponent(name)
+                    if fm.isExecutableFile(atPath: full) {
+                        seen.insert(name)
+                        items.append(HostBinaryItem(id: full, name: name, dir: dir))
+                    }
+                }
+            }
+            items.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+            let finalItems = items
+            await MainActor.run {
+                self.hostBinaries = finalItems
+            }
+        }
     }
 
     func applyLlmPreset(host: String = "127.0.0.1", port: String, model: String) {
@@ -2755,17 +2920,9 @@ final class ZeroPhoenixRunner: ObservableObject {
             var req = URLRequest(url: url, timeoutInterval: 2.5)
             req.httpMethod = "GET"
             do {
-                let (data, resp) = try await URLSession.shared.data(for: req)
+                let (_, resp) = try await URLSession.shared.data(for: req)
                 let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
-                if (200..<300).contains(code) {
-                    let preview = String(data: data, encoding: .utf8)?.prefix(120) ?? ""
-                    aiStatusText = "Online (HTTP \(code))"
-                    if preview.contains("\"id\"") {
-                        // Keep concise status
-                    }
-                } else {
-                    aiStatusText = "HTTP \(code)"
-                }
+                aiStatusText = (200..<300).contains(code) ? "Online (HTTP \(code))" : "HTTP \(code)"
             } catch {
                 aiStatusText = "Offline (\(llmHost):\(llmPort))"
             }
@@ -2831,6 +2988,15 @@ final class ZeroPhoenixRunner: ObservableObject {
         panel.directoryURL = URL(fileURLWithPath: workspaceDir)
         if panel.runModal() == .OK, let url = panel.url {
             arg1 = url.path
+        }
+    }
+
+    func saveOutputToFile() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "zerophoenix_output.txt"
+        panel.directoryURL = URL(fileURLWithPath: workspaceDir)
+        if panel.runModal() == .OK, let url = panel.url {
+            try? outputText.write(to: url, atomically: true, encoding: .utf8)
         }
     }
 
@@ -2926,7 +3092,7 @@ final class ZeroPhoenixRunner: ObservableObject {
                 outputText = "Terminal launch error: \(err)"
                 lastExitCode = proc.terminationStatus
             } else {
-                outputText = "Dispatched to \(hasITerm2 ? "iTerm2" : "Terminal.app (iTerm2 not installed)"):\n\(cmd)"
+                outputText = "Dispatched to \(hasITerm2 ? "iTerm2" : "Terminal.app"):\n\(cmd)"
                 lastExitCode = 0
             }
         } catch {
@@ -2936,8 +3102,15 @@ final class ZeroPhoenixRunner: ObservableObject {
     }
 
     func openInteractiveReplInITerm2() {
-        let cmd = "cd \(shellQuote(workspaceDir)) && \(shellQuote(binaryPath)) --state \(shellQuote(statePath))"
+        let cmd = "cd \(shellQuote(workspaceDir)) && \(shellQuote(binaryPath)) --unrestricted --state \(shellQuote(statePath))"
         runInITerm2(commandOverride: cmd)
+    }
+
+    func runInstantCommand(_ custom: String? = nil) {
+        let raw = (custom ?? instantCommand).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty else { return }
+        instantCommand = raw
+        execute(executable: "/bin/bash", arguments: ["-lc", raw], label: "Shell: \(raw)")
     }
 
     func runCurrentTool() {
@@ -2946,36 +3119,32 @@ final class ZeroPhoenixRunner: ObservableObject {
             var args: [String] = []
             args.append(unrestrictedMode ? "--unrestricted" : "--restricted")
             args.append(contentsOf: ["--state", statePath, "--cmd", selectedTool.toolName, arg1, arg2])
-            execute(executable: binaryPath, arguments: args)
+            execute(executable: binaryPath, arguments: args, label: selectedTool.title)
         case .omnirescue:
             var args: [String] = [selectedTool.toolName]
             let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !a1.isEmpty {
-                args.append(contentsOf: a1.split(separator: " ").map(String.init))
-            }
+            if !a1.isEmpty { args.append(contentsOf: a1.split(separator: " ").map(String.init)) }
             let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !a2.isEmpty {
-                args.append(contentsOf: a2.split(separator: " ").map(String.init))
-            }
-            execute(executable: omniRescuePath, arguments: args)
+            if !a2.isEmpty { args.append(contentsOf: a2.split(separator: " ").map(String.init)) }
+            execute(executable: omniRescuePath, arguments: args, label: selectedTool.title)
         case .adb:
             let exe = "\(platformToolsDir)/adb"
             let args = arg1.split(separator: " ").map(String.init)
-            execute(executable: exe, arguments: args.isEmpty ? ["devices", "-l"] : args)
+            execute(executable: exe, arguments: args.isEmpty ? ["devices", "-l"] : args, label: selectedTool.title)
         case .fastboot:
             let exe = "\(platformToolsDir)/fastboot"
             let args = arg1.split(separator: " ").map(String.init)
-            execute(executable: exe, arguments: args.isEmpty ? ["devices"] : args)
+            execute(executable: exe, arguments: args.isEmpty ? ["devices"] : args, label: selectedTool.title)
         case .shell:
-            execute(executable: "/bin/bash", arguments: ["-lc", arg1])
+            execute(executable: "/bin/bash", arguments: ["-lc", arg1], label: selectedTool.title)
         }
     }
 
     func runSelfTests() {
-        execute(executable: binaryPath, arguments: ["--test"])
+        execute(executable: binaryPath, arguments: ["--test"], label: "Self-Test Suite")
     }
 
-    private func execute(executable: String, arguments: [String]) {
+    private func execute(executable: String, arguments: [String], label: String) {
         let cwd = workspaceDir
         let ptDir = platformToolsDir
         let envHost = llmHost
@@ -2983,15 +3152,17 @@ final class ZeroPhoenixRunner: ObservableObject {
         let envModel = llmModel
         let envPath = llmPath
         let isUnrestricted = unrestrictedMode
+        let cmdStr = executable == "/bin/bash" && arguments.count == 2 ? arguments[1] : ([executable] + arguments).joined(separator: " ")
 
         guard FileManager.default.isExecutableFile(atPath: executable) else {
-            outputText = "Error: Executable not found or not executable at:\n\(executable)\n\nOpen Paths & Settings to verify the path."
+            outputText = "Error: Executable not found or not executable at:\n\(executable)\n\nOpen Settings (⌘,) to verify the path."
             lastExitCode = -1
             return
         }
 
         isRunning = true
-        outputText = "Running \(selectedTool.title) [\(selectedTool.toolName)]…"
+        outputText = "Running \(label)…"
+        let startTime = Date()
 
         Task.detached(priority: .userInitiated) {
             let process = Process()
@@ -3001,7 +3172,7 @@ final class ZeroPhoenixRunner: ObservableObject {
 
             var env = ProcessInfo.processInfo.environment
             let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
-            env["PATH"] = "\(ptDir):/opt/homebrew/bin:/usr/local/bin:" + currentPath
+            env["PATH"] = "\(ptDir):/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:" + currentPath
             env["ZPX_LLM_HOST"] = envHost
             env["ZPX_LLM_PORT"] = envPort
             env["ZPX_LLM_MODEL"] = envModel
@@ -3019,10 +3190,14 @@ final class ZeroPhoenixRunner: ObservableObject {
                 process.waitUntilExit()
                 let text = String(data: data, encoding: .utf8) ?? "<non-UTF8 output>"
                 let status = process.terminationStatus
+                let elapsedMs = Int(Date().timeIntervalSince(startTime) * 1000)
                 await MainActor.run {
                     self.outputText = text.isEmpty ? "(no output)" : text
                     self.lastExitCode = status
+                    self.lastDurationMs = elapsedMs
                     self.isRunning = false
+                    self.commandHistory.insert(CommandHistoryEntry(label: label, command: cmdStr, exitCode: status, durationMs: elapsedMs), at: 0)
+                    if self.commandHistory.count > 40 { self.commandHistory.removeLast() }
                 }
             } catch {
                 await MainActor.run {
@@ -3035,14 +3210,83 @@ final class ZeroPhoenixRunner: ObservableObject {
     }
 }
 
+struct HostToolsSheetView: View {
+    @ObservedObject var runner: ZeroPhoenixRunner
+    @Environment(\.dismiss) private var dismiss
+
+    var filteredBins: [HostBinaryItem] {
+        let q = runner.hostBinarySearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if q.isEmpty { return runner.hostBinaries }
+        return runner.hostBinaries.filter {
+            $0.name.lowercased().contains(q) || $0.dir.lowercased().contains(q)
+        }
+    }
+
+    var body: some View {
+        let t = runner.theme
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Live Host Binary Explorer (\(runner.hostBinaries.count) Tools)")
+                        .font(.title3.bold())
+                        .foregroundStyle(t.textPrimary)
+                    Text("Every executable discovered across Homebrew, /usr/bin, /bin, /sbin, and platform-tools")
+                        .font(.caption)
+                        .foregroundStyle(t.textSecondary)
+                }
+                Spacer()
+                Button("Rescan") { runner.scanHostBinaries() }
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(t.accent)
+            }
+
+            TextField("Filter \(runner.hostBinaries.count) host binaries (e.g. idevice, adb, openssl, python, brew, git)…", text: $runner.hostBinarySearch)
+                .textFieldStyle(.roundedBorder)
+
+            List(filteredBins) { bin in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(bin.name)
+                            .font(.system(.body, design: .monospaced).bold())
+                            .foregroundStyle(t.textPrimary)
+                        Text(bin.id)
+                            .font(.system(.caption2, design: .monospaced))
+                            .foregroundStyle(t.textSecondary)
+                    }
+                    Spacer()
+                    Button("--help") {
+                        runner.runInstantCommand("\(bin.id) --help 2>&1 | head -n 100")
+                        dismiss()
+                    }
+                    .buttonStyle(.bordered)
+                    Button("Load in Bar") {
+                        runner.instantCommand = "\(bin.name) "
+                        dismiss()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(t.accent)
+                }
+                .padding(.vertical, 2)
+            }
+        }
+        .padding(18)
+        .frame(width: 720, height: 560)
+        .background(t.bgCanvas)
+        .preferredColorScheme(t.colorScheme)
+    }
+}
+
 struct SettingsSheetView: View {
     @ObservedObject var runner: ZeroPhoenixRunner
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        let t = runner.theme
         VStack(alignment: .leading, spacing: 14) {
-            Text("Paths, Engines & AI Configuration")
+            Text("ZeroPhoenix Engine, Paths & Policy")
                 .font(.title3.bold())
+                .foregroundStyle(t.textPrimary)
 
             GroupBox("Core Binaries & Workspace") {
                 VStack(alignment: .leading, spacing: 8) {
@@ -3069,14 +3313,16 @@ struct SettingsSheetView: View {
                 .padding(6)
             }
 
-            GroupBox("Local AI Assist (OpenAI-Compatible)") {
+            GroupBox("Execution Policy & AI Endpoint") {
                 VStack(alignment: .leading, spacing: 8) {
+                    Toggle("Unrestricted Host Mode (disables internal PropertyBroker & overlay limits)", isOn: $runner.unrestrictedMode)
+                        .font(.caption.bold())
                     HStack {
                         Text("Host / Port:").font(.caption.bold()).frame(width: 96, alignment: .leading)
                         TextField("127.0.0.1", text: $runner.llmHost).textFieldStyle(.roundedBorder)
                         TextField("11434", text: $runner.llmPort).textFieldStyle(.roundedBorder).frame(width: 80)
                         Button("Test") { runner.testLlmConnection() }
-                        Text(runner.aiStatusText).font(.caption).foregroundStyle(.secondary)
+                        Text(runner.aiStatusText).font(.caption).foregroundStyle(t.textSecondary)
                     }
                     HStack {
                         Text("Model:").font(.caption.bold()).frame(width: 96, alignment: .leading)
@@ -3094,10 +3340,13 @@ struct SettingsSheetView: View {
                 Spacer()
                 Button("Done") { dismiss() }
                     .buttonStyle(.borderedProminent)
+                    .tint(t.accent)
             }
         }
         .padding(20)
-        .frame(width: 620)
+        .frame(width: 640)
+        .background(t.bgCanvas)
+        .preferredColorScheme(t.colorScheme)
     }
 }
 
@@ -3117,70 +3366,217 @@ struct ContentView: View {
         }
     }
 
+    private func badgeColor(_ backend: ZpxBackend, theme: ZpxTheme) -> (String, Color) {
+        switch backend {
+        case .zerophoenix: return ("ZPX", theme.accent)
+        case .omnirescue: return ("OMNI", theme.accentSecondary)
+        case .adb: return ("ADB", theme.success)
+        case .fastboot: return ("FB", theme.warning)
+        case .shell: return ("SH", Color.purple)
+        }
+    }
+
     var body: some View {
-        NavigationSplitView {
-            List(ZpxCategory.allCases, selection: Binding(
-                get: { runner.selectedCategory },
-                set: { if let cat = $0 { runner.selectCategory(cat) } }
-            )) { category in
-                let count = kZpxTools.filter { $0.category == category }.count
-                HStack {
-                    Label(category.rawValue, systemImage: category.icon)
-                    Spacer()
-                    Text("\(count)")
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                .help(category.summary)
-                .tag(category)
-            }
-            .navigationTitle("ZeroPhoenix + Omni")
-            .frame(minWidth: 225)
-        } content: {
+        let t = runner.theme
+        HStack(spacing: 0) {
+            // =================================================================
+            // PANE 1: Branded Subsystem Sidebar
+            // =================================================================
             VStack(spacing: 0) {
-                TextField("Search \(kZpxTools.count) actions or outcomes…", text: $runner.searchQuery)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(8)
-                Text(runner.selectedCategory.summary)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 6)
-                Divider()
-                List(filteredTools, selection: Binding(
-                    get: { runner.selectedTool },
-                    set: { if let tool = $0 { runner.selectTool(tool) } }
-                )) { tool in
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(tool.title).font(.headline)
-                            Spacer()
-                            if tool.backend == .omnirescue {
-                                Text("OMNI").font(.caption2.bold()).foregroundStyle(.cyan)
-                            } else if tool.backend == .adb || tool.backend == .fastboot {
-                                Text("USB").font(.caption2.bold()).foregroundStyle(.mint)
-                            } else if tool.backend == .shell {
-                                Text("SH").font(.caption2.bold()).foregroundStyle(.orange)
-                            }
-                        }
-                        Text(tool.toolName)
-                            .font(.system(.caption2, design: .monospaced))
-                            .foregroundStyle(.secondary)
-                        Text("→ \(tool.expectedOutcome)")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 9)
+                            .fill(LinearGradient(colors: [t.accent, t.accentSecondary], startPoint: .topLeading, endPoint: .bottomTrailing))
+                            .frame(width: 32, height: 32)
+                        Image(systemName: "flame.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(.white)
                     }
-                    .padding(.vertical, 3)
-                    .tag(tool)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("ZEROPHOENIX")
+                            .font(.system(size: 13, weight: .black, design: .rounded))
+                            .tracking(1.2)
+                            .foregroundStyle(t.textPrimary)
+                        Text("\(kZpxTools.count) Actions · \(runner.hostBinaries.count) Host Bins")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(t.accentSecondary)
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
+                .background(t.bgElevated.opacity(0.6))
+
+                Rectangle().fill(t.border).frame(height: 1)
+
+                ScrollView {
+                    LazyVStack(spacing: 3) {
+                        ForEach(ZpxCategory.allCases) { category in
+                            let isSelected = runner.selectedCategory == category && runner.searchQuery.isEmpty
+                            let count = kZpxTools.filter { $0.category == category }.count
+                            Button {
+                                runner.searchQuery = ""
+                                runner.selectCategory(category)
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Image(systemName: category.icon)
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(isSelected ? t.accent : t.textSecondary)
+                                        .frame(width: 18)
+                                    Text(category.rawValue)
+                                        .font(.system(size: 12, weight: isSelected ? .bold : .medium))
+                                        .foregroundStyle(isSelected ? t.textPrimary : t.textSecondary)
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Text("\(count)")
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2)
+                                        .background(isSelected ? t.accent.opacity(0.22) : t.bgElevated.opacity(0.7))
+                                        .foregroundStyle(isSelected ? t.accent : t.textSecondary)
+                                        .clipShape(Capsule())
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 7)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .fill(isSelected ? t.bgElevated : Color.clear)
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 8)
+                                                .stroke(isSelected ? t.accent.opacity(0.65) : Color.clear, lineWidth: 1)
+                                        )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                            .help(category.summary)
+                        }
+                    }
+                    .padding(8)
+                }
+
+                Rectangle().fill(t.border).frame(height: 1)
+
+                Button {
+                    runner.showHostToolsSheet = true
+                } label: {
+                    HStack {
+                        Image(systemName: "square.grid.3x3.fill")
+                            .foregroundStyle(t.accentSecondary)
+                        Text("All \(runner.hostBinaries.count) Host Binaries…")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(t.textPrimary)
+                        Spacer()
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption2)
+                            .foregroundStyle(t.textSecondary)
+                    }
+                    .padding(10)
+                    .background(t.bgElevated)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.accentSecondary.opacity(0.45), lineWidth: 1))
+                    .cornerRadius(8)
+                }
+                .buttonStyle(.plain)
+                .padding(8)
+            }
+            .frame(width: 245)
+            .background(t.bgSidebar)
+
+            Rectangle().fill(t.border).frame(width: 1)
+
+            // =================================================================
+            // PANE 2: Action List & Global Search
+            // =================================================================
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(t.accent)
+                            .font(.caption)
+                        TextField("Search \(kZpxTools.count) actions or outcomes…", text: $runner.searchQuery)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12))
+                            .foregroundStyle(t.textPrimary)
+                        if !runner.searchQuery.isEmpty {
+                            Button { runner.searchQuery = "" } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(t.textSecondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(8)
+                    .background(t.bgElevated)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
+                    .cornerRadius(8)
+
+                    Text(runner.searchQuery.isEmpty ? runner.selectedCategory.summary : "\(filteredTools.count) matching actions")
+                        .font(.system(size: 10))
+                        .foregroundStyle(t.textSecondary)
+                        .lineLimit(2)
+                }
+                .padding(10)
+                .background(t.bgSurface.opacity(0.6))
+
+                Rectangle().fill(t.border).frame(height: 1)
+
+                ScrollView {
+                    LazyVStack(spacing: 5) {
+                        ForEach(filteredTools) { tool in
+                            let isSelected = runner.selectedTool.id == tool.id
+                            let badge = badgeColor(tool.backend, theme: t)
+                            Button {
+                                runner.selectTool(tool)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(alignment: .top, spacing: 6) {
+                                        Text(tool.title)
+                                            .font(.system(size: 12, weight: .bold))
+                                            .foregroundStyle(isSelected ? t.textPrimary : t.textPrimary.opacity(0.9))
+                                            .multilineTextAlignment(.leading)
+                                        Spacer()
+                                        Text(badge.0)
+                                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                                            .padding(.horizontal, 5)
+                                            .padding(.vertical, 2)
+                                            .background(badge.1.opacity(0.18))
+                                            .foregroundStyle(badge.1)
+                                            .cornerRadius(4)
+                                    }
+                                    Text(tool.toolName)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(t.accentSecondary)
+                                    Text("→ \(tool.expectedOutcome)")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(t.textSecondary)
+                                        .lineLimit(2)
+                                }
+                                .padding(9)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .fill(isSelected ? t.bgElevated : t.bgSurface.opacity(0.55))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 8)
+                                                .stroke(isSelected ? t.accent : t.border.opacity(0.5), lineWidth: isSelected ? 1.5 : 1)
+                                        )
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(8)
                 }
             }
-            .navigationTitle(runner.searchQuery.isEmpty ? runner.selectedCategory.rawValue : "Search Results")
-            .frame(minWidth: 280)
-        } detail: {
+            .frame(width: 295)
+            .background(t.bgCanvas)
+
+            Rectangle().fill(t.border).frame(width: 1)
+
+            // =================================================================
+            // PANE 3: Command Deck Detail Workspace
+            // =================================================================
             VStack(alignment: .leading, spacing: 10) {
-                // Clean Top Status & Control Header
+                // Top Action & Theme Bar
                 HStack(spacing: 8) {
                     Menu {
                         ForEach(ZpxCategory.allCases) { cat in
@@ -3193,137 +3589,212 @@ struct ContentView: View {
                             }
                         }
                     } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "line.3.horizontal.decrease.circle")
-                            Text("All Actions (\(kZpxTools.count))")
-                                .fontWeight(.semibold)
-                            Image(systemName: "chevron.down")
-                                .font(.caption)
+                        HStack(spacing: 5) {
+                            Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                                .foregroundStyle(t.accent)
+                            Text("Catalog (\(kZpxTools.count))")
+                                .font(.system(size: 12, weight: .bold))
+                                .foregroundStyle(t.textPrimary)
                         }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(t.bgElevated)
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
+                        .cornerRadius(7)
                     }
-                    .menuStyle(.borderedButton)
+                    .menuStyle(.borderlessButton)
+
+                    // Live Theme Switcher
+                    Menu {
+                        ForEach(ZpxThemeId.allCases) { tid in
+                            Button {
+                                runner.themeId = tid
+                            } label: {
+                                Label(tid.rawValue, systemImage: runner.themeId == tid ? "checkmark" : "paintpalette")
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle().fill(t.accent).frame(width: 8, height: 8)
+                            Text(runner.themeId.rawValue)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(t.textPrimary)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(t.bgElevated)
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
+                        .cornerRadius(7)
+                    }
+                    .menuStyle(.borderlessButton)
+
+                    // Unrestricted Status Pill
+                    Text(runner.unrestrictedMode ? "UNRESTRICTED" : "POLICY BROKER")
+                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background((runner.unrestrictedMode ? t.success : t.warning).opacity(0.18))
+                        .foregroundStyle(runner.unrestrictedMode ? t.success : t.warning)
+                        .overlay(Capsule().stroke((runner.unrestrictedMode ? t.success : t.warning).opacity(0.6), lineWidth: 1))
+                        .clipShape(Capsule())
 
                     Spacer()
 
                     Button {
                         runner.runInITerm2()
                     } label: {
-                        Label(runner.hasITerm2 ? "Run in iTerm2" : "Run in Terminal", systemImage: "terminal.fill")
+                        Label(runner.hasITerm2 ? "iTerm2" : "Terminal", systemImage: "terminal.fill")
+                            .font(.system(size: 11, weight: .semibold))
                     }
                     .buttonStyle(.bordered)
-                    .help("Opens this exact command in an interactive iTerm2 tab (or Terminal.app)")
+                    .tint(t.accentSecondary)
 
                     Button {
                         runner.askAiAboutCurrentOutput()
                     } label: {
                         Label("Ask AI", systemImage: "sparkles")
+                            .font(.system(size: 11, weight: .semibold))
                     }
                     .buttonStyle(.bordered)
+                    .tint(t.accent)
                     .disabled(runner.isRunning)
-                    .help("Sends current output to local LLM AI Assist for analysis")
-
-                    Toggle(isOn: $runner.unrestrictedMode) {
-                        Label(
-                            runner.unrestrictedMode ? "Unrestricted" : "Policy Broker",
-                            systemImage: runner.unrestrictedMode ? "lock.open.fill" : "lock.fill"
-                        )
-                        .font(.caption.bold())
-                        .foregroundStyle(runner.unrestrictedMode ? .orange : .green)
-                    }
-                    .toggleStyle(.switch)
 
                     Button {
                         runner.showSettingsSheet = true
                     } label: {
-                        Image(systemName: "gearshape")
+                        Image(systemName: "gearshape.fill")
                     }
                     .buttonStyle(.bordered)
-                    .help("Configure binary paths, OmniRescue, platform-tools, and AI Assist")
 
                     Button(action: { runner.runCurrentTool() }) {
-                        Label(runner.isRunning ? "Running…" : "Run", systemImage: "play.fill")
+                        Label(runner.isRunning ? "Running…" : "RUN", systemImage: "play.fill")
+                            .font(.system(size: 12, weight: .black))
+                            .padding(.horizontal, 6)
                     }
                     .buttonStyle(.borderedProminent)
+                    .tint(t.accent)
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(runner.isRunning)
                 }
 
-                // Compact AI Assist & Environment Strip
+                // Universal Instant Arbitrary Command Bar
                 HStack(spacing: 8) {
-                    Text("AI:").font(.caption.bold()).foregroundStyle(.secondary)
-                    TextField("Host", text: $runner.llmHost)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.caption, design: .monospaced))
-                        .frame(width: 95)
-                    TextField("Port", text: $runner.llmPort)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.caption, design: .monospaced))
-                        .frame(width: 55)
-                    TextField("Model", text: $runner.llmModel)
-                        .textFieldStyle(.roundedBorder)
-                        .font(.system(.caption, design: .monospaced))
-                    Button("Ollama") { runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b") }
-                        .font(.caption)
-                    Button("llama.cpp") { runner.applyLlmPreset(port: "8080", model: "local-model") }
-                        .font(.caption)
-                    Button("Test") { runner.testLlmConnection() }
-                        .font(.caption)
-                    Text(runner.aiStatusText)
-                        .font(.caption2)
-                        .foregroundStyle(runner.aiStatusText.hasPrefix("Online") ? .green : .secondary)
-                }
+                    Text("$")
+                        .font(.system(size: 13, weight: .black, design: .monospaced))
+                        .foregroundStyle(t.accent)
+                    TextField("Instant Unrestricted Shell — run ANY command, pipe, script, adb, fastboot, idevice, or host binary…", text: $runner.instantCommand)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(t.textPrimary)
+                        .onSubmit { runner.runInstantCommand() }
 
-                // Quick-Click Bar
+                    if !runner.commandHistory.isEmpty {
+                        Menu {
+                            ForEach(runner.commandHistory.prefix(15)) { entry in
+                                Button("[\(entry.exitCode)] \(entry.label) (\(entry.durationMs)ms)") {
+                                    runner.runInstantCommand(entry.command)
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "clock.arrow.circlepath")
+                                .foregroundStyle(t.textSecondary)
+                        }
+                        .menuStyle(.borderlessButton)
+                        .frame(width: 24)
+                    }
+
+                    Button("Exec") { runner.runInstantCommand() }
+                        .font(.system(size: 11, weight: .bold))
+                        .buttonStyle(.borderedProminent)
+                        .tint(t.accentSecondary)
+                        .disabled(runner.isRunning || runner.instantCommand.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(t.bgSurface)
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.accentSecondary.opacity(0.45), lineWidth: 1))
+                .cornerRadius(8)
+
+                // Quick-Click High-Frequency Strip
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(kQuickBarItems) { item in
-                            let spec = kZpxTools.first(where: { $0.id == item.toolId })
+                            let isCurrent = runner.selectedTool.id == item.toolId
                             Button {
                                 runner.triggerQuickBar(item)
                             } label: {
                                 Label(item.label, systemImage: item.icon)
-                                    .font(.caption)
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(isCurrent ? t.accent.opacity(0.22) : t.bgSurface)
+                                    .foregroundStyle(isCurrent ? t.accent : t.textPrimary)
+                                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(isCurrent ? t.accent : t.border, lineWidth: 1))
+                                    .cornerRadius(7)
                             }
-                            .buttonStyle(.bordered)
-                            .tint(runner.selectedTool.id == item.toolId ? .accentColor : .secondary)
-                            .help(spec.map { "\($0.title): \($0.actionFlow) → \($0.expectedOutcome)" } ?? item.label)
+                            .buttonStyle(.plain)
                             .disabled(runner.isRunning)
                         }
                     }
-                    .padding(.vertical, 2)
                 }
 
-                // Clear Item -> Action -> Outcome Card
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .top, spacing: 6) {
-                        Text("Item:").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 66, alignment: .leading)
-                        Text("\(runner.selectedTool.title) (\(runner.selectedTool.toolName))").font(.caption.bold())
+                // Styled Item -> Action -> Outcome Card
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .top, spacing: 8) {
+                        Text("ITEM")
+                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(t.accent.opacity(0.2)).foregroundStyle(t.accent).cornerRadius(4)
+                            .frame(width: 66, alignment: .leading)
+                        Text("\(runner.selectedTool.title)  [\(runner.selectedTool.toolName)]")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(t.textPrimary)
                     }
-                    HStack(alignment: .top, spacing: 6) {
-                        Text("Action:").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 66, alignment: .leading)
-                        Text(runner.selectedTool.actionFlow).font(.caption)
+                    HStack(alignment: .top, spacing: 8) {
+                        Text("ACTION")
+                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(t.accentSecondary.opacity(0.2)).foregroundStyle(t.accentSecondary).cornerRadius(4)
+                            .frame(width: 66, alignment: .leading)
+                        Text(runner.selectedTool.actionFlow)
+                            .font(.system(size: 11))
+                            .foregroundStyle(t.textPrimary.opacity(0.9))
                     }
-                    HStack(alignment: .top, spacing: 6) {
-                        Text("Outcome:").font(.caption.bold()).foregroundStyle(.secondary).frame(width: 66, alignment: .leading)
-                        Text(runner.selectedTool.expectedOutcome).font(.caption).foregroundStyle(.green)
+                    HStack(alignment: .top, spacing: 8) {
+                        Text("OUTCOME")
+                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(t.success.opacity(0.2)).foregroundStyle(t.success).cornerRadius(4)
+                            .frame(width: 66, alignment: .leading)
+                        Text(runner.selectedTool.expectedOutcome)
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(t.success)
                     }
                     if let req = runner.selectedTool.prereqs {
-                        HStack(alignment: .top, spacing: 6) {
-                            Text("Requires:").font(.caption.bold()).foregroundStyle(.orange).frame(width: 66, alignment: .leading)
-                            Text(req).font(.caption).foregroundStyle(.orange)
+                        HStack(alignment: .top, spacing: 8) {
+                            Text("NOTE")
+                                .font(.system(size: 9, weight: .black, design: .monospaced))
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(t.warning.opacity(0.2)).foregroundStyle(t.warning).cornerRadius(4)
+                                .frame(width: 66, alignment: .leading)
+                            Text(req)
+                                .font(.system(size: 11))
+                                .foregroundStyle(t.warning)
                         }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(10)
-                .background(Color.secondary.opacity(0.10))
-                .cornerRadius(8)
+                .padding(11)
+                .background(t.bgSurface)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.border, lineWidth: 1))
+                .cornerRadius(10)
 
+                // Arguments Editor
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
                         Text(runner.selectedTool.arg1Label)
-                            .font(.caption.bold())
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(t.textSecondary)
                         Spacer()
                         if runner.selectedTool.pickerMode != .none {
                             Button(runner.selectedTool.pickerMode == .directory ? "Pick Folder…" : "Pick File…") {
@@ -3333,27 +3804,41 @@ struct ContentView: View {
                         }
                     }
                     TextEditor(text: $runner.arg1)
-                        .font(.system(.body, design: .monospaced))
-                        .frame(minHeight: 54, maxHeight: 92)
-                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
+                        .font(.system(size: 12, design: .monospaced))
+                        .scrollContentBackground(.hidden)
+                        .padding(6)
+                        .background(t.bgSurface)
+                        .foregroundStyle(t.textPrimary)
+                        .frame(minHeight: 48, maxHeight: 82)
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
+                        .cornerRadius(8)
                 }
 
                 if let a2Label = runner.selectedTool.arg2Label {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(a2Label)
-                            .font(.caption.bold())
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(t.textSecondary)
                         TextField(runner.selectedTool.arg2Placeholder ?? "", text: $runner.arg2)
-                            .textFieldStyle(.roundedBorder)
-                            .font(.system(.body, design: .monospaced))
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(t.textPrimary)
+                            .padding(7)
+                            .background(t.bgSurface)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
+                            .cornerRadius(8)
                     }
                 }
 
-                HStack {
-                    Text("Output")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
+                // Console Header
+                HStack(spacing: 10) {
+                    Text("OUTPUT CONSOLE")
+                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                        .tracking(1.0)
+                        .foregroundStyle(t.textSecondary)
                     Spacer()
+                    Button("Save…") { runner.saveOutputToFile() }
+                        .font(.caption)
                     Button("Copy") {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(runner.outputText, forType: .string)
@@ -3361,26 +3846,42 @@ struct ContentView: View {
                     .font(.caption)
                     Button("Clear") { runner.outputText = "" }
                         .font(.caption)
-                    Text("Exit: \(runner.lastExitCode)")
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundStyle(runner.lastExitCode == 0 ? .green : .red)
+                    Text("\(runner.lastDurationMs) ms")
+                        .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(t.textSecondary)
+                    Text("EXIT \(runner.lastExitCode)")
+                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background((runner.lastExitCode == 0 ? t.success : t.danger).opacity(0.2))
+                        .foregroundStyle(runner.lastExitCode == 0 ? t.success : t.danger)
+                        .cornerRadius(4)
                 }
 
-                ScrollView {
+                // Terminal-Grade Output Console
+                ScrollView([.vertical, .horizontal]) {
                     Text(runner.outputText)
-                        .font(.system(.body, design: .monospaced))
+                        .font(.system(size: 12, design: .monospaced))
+                        .foregroundStyle(Color(red: 0.90, green: 0.95, blue: 0.98))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
+                        .padding(12)
                 }
-                .background(Color(nsColor: .textBackgroundColor))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.secondary.opacity(0.25)))
+                .background(t.bgConsole)
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.border, lineWidth: 1))
+                .cornerRadius(10)
             }
-            .padding(16)
-            .frame(minWidth: 640, minHeight: 670)
-            .sheet(isPresented: $runner.showSettingsSheet) {
-                SettingsSheetView(runner: runner)
-            }
+            .padding(14)
+            .frame(minWidth: 680, maxWidth: .infinity, maxHeight: .infinity)
+            .background(t.bgCanvas)
+        }
+        .background(t.bgCanvas)
+        .preferredColorScheme(t.colorScheme)
+        .sheet(isPresented: $runner.showSettingsSheet) {
+            SettingsSheetView(runner: runner)
+        }
+        .sheet(isPresented: $runner.showHostToolsSheet) {
+            HostToolsSheetView(runner: runner)
         }
     }
 }
@@ -3401,15 +3902,16 @@ struct ZeroPhoenixApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("ZeroPhoenix + OmniDiag") {
+        WindowGroup("ZeroPhoenix Command Deck") {
             ContentView(runner: runner)
-                .preferredColorScheme(.dark)
         }
-        .defaultSize(width: 1300, height: 840)
+        .defaultSize(width: 1380, height: 880)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Choose Workspace Folder…") { runner.browseWorkspace() }
                     .keyboardShortcut("o", modifiers: .command)
+                Button("All Host Binaries Explorer…") { runner.showHostToolsSheet = true }
+                    .keyboardShortcut("b", modifiers: [.command, .shift])
                 Button("Paths & AI Settings…") { runner.showSettingsSheet = true }
                     .keyboardShortcut(",", modifiers: .command)
                 Divider()
@@ -3417,28 +3919,23 @@ struct ZeroPhoenixApp: App {
                     .keyboardShortcut("k", modifiers: .command)
             }
 
-            CommandMenu("iTerm2 & AI") {
+            CommandMenu("Themes & AI") {
+                Menu("Switch UI Theme") {
+                    ForEach(ZpxThemeId.allCases) { tid in
+                        Button(tid.rawValue) { runner.themeId = tid }
+                    }
+                }
+                Divider()
                 Button("Run Current Action in iTerm2") { runner.runInITerm2() }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Open ZeroPhoenix REPL in iTerm2") { runner.openInteractiveReplInITerm2() }
                 Divider()
-                Button("Autonomous Local LLM Goal  →  Multi-tool analysis") {
-                    if let t = kZpxTools.first(where: { $0.id == "auto" }) {
-                        runner.selectTool(t)
-                    }
-                }
                 Button("Ask AI About Current Output") { runner.askAiAboutCurrentOutput() }
                 Button("Test Local LLM Connection") { runner.testLlmConnection() }
                 Divider()
-                Button("Preset: Ollama (127.0.0.1:11434)") {
-                    runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b")
-                }
-                Button("Preset: llama.cpp (127.0.0.1:8080)") {
-                    runner.applyLlmPreset(port: "8080", model: "local-model")
-                }
-                Button("Preset: MLX / LM Studio (127.0.0.1:1234)") {
-                    runner.applyLlmPreset(port: "1234", model: "local-model")
-                }
+                Button("Preset: Ollama (127.0.0.1:11434)") { runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b") }
+                Button("Preset: llama.cpp (127.0.0.1:8080)") { runner.applyLlmPreset(port: "8080", model: "local-model") }
+                Button("Preset: MLX / LM Studio (127.0.0.1:1234)") { runner.applyLlmPreset(port: "1234", model: "local-model") }
             }
 
             CommandMenu("Code & Disasm") {
@@ -3458,8 +3955,8 @@ struct ZeroPhoenixApp: App {
                 categoryMenu(.forensics)
             }
 
-            CommandMenu("VRoot & System") {
-                Toggle("Internal Policy: Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
+            CommandMenu("System & Permissions") {
+                Toggle("Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
                 Divider()
                 categoryMenu(.permissions)
                 categoryMenu(.cryptoPKI)
