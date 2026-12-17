@@ -6975,17 +6975,58 @@ public:
             args.emplace_back("-l");
             args.emplace_back("-o");
             args.emplace_back("list_user");
-        } else if (action == "backup" && !target_dir.empty()) {
+        } else if (action == "unpair") {
+            args = {"idevicepair"};
+            append_udid();
+            args.emplace_back("unpair");
+        } else if (action == "enter_recovery") {
+            if (udid.empty()) return {};
+            args = {"ideviceenterrecovery", std::string(udid)};
+        } else if (action == "restart" || action == "shutdown" || action == "sleep") {
+            args = {"idevicediagnostics"};
+            append_udid();
+            args.emplace_back(action);
+        } else if (action == "diagnostics_all") {
+            args = {"idevicediagnostics"};
+            append_udid();
+            args.emplace_back("diagnostics");
+            args.emplace_back("All");
+        } else if (action == "mobilegestalt") {
+            args = {"idevicediagnostics"};
+            append_udid();
+            args.emplace_back("mobilegestalt");
+            args.emplace_back("UniqueChipID");
+            args.emplace_back("HardwarePlatform");
+            args.emplace_back("SerialNumber");
+            args.emplace_back("RegionInfo");
+            args.emplace_back("ProductType");
+            args.emplace_back("BatteryCurrentCapacity");
+        } else if (action == "provision_list") {
+            args = {"ideviceprovision"};
+            append_udid();
+            args.emplace_back("list");
+        } else if (action == "device_name") {
+            args = {"idevicename"};
+            append_udid();
+        } else if (action == "sync_date") {
+            args = {"idevicedate"};
+            append_udid();
+            args.emplace_back("-s");
+        } else if (action == "screenshot") {
+            args = {"idevicescreenshot"};
+            append_udid();
+            args.emplace_back(target_dir.empty() ? "/tmp/ios_screenshot.png" : std::string(target_dir));
+        } else if (action == "backup") {
             args = {"idevicebackup2"};
             append_udid();
             args.emplace_back("backup");
             args.emplace_back("--full");
-            args.emplace_back(target_dir);
-        } else if (action == "crashreport" && !target_dir.empty()) {
+            args.emplace_back(target_dir.empty() ? "/tmp/ios_backup" : std::string(target_dir));
+        } else if (action == "crashreport") {
             args = {"idevicecrashreport"};
             append_udid();
             args.emplace_back("-e");
-            args.emplace_back(target_dir);
+            args.emplace_back(target_dir.empty() ? "/tmp/ios_crashes" : std::string(target_dir));
         } else if (action == "devmode") {
             args = {"idevicedevmodectl"};
             append_udid();
@@ -8319,7 +8360,9 @@ ToolCallResponse CopilotBridge::dispatch(const ToolCallRequest& req) {
     }
 
     if (req.tool_name == "imobile.cmd") {
-        auto args = deep::imobile::LibimobiledeviceEngine::build_command_args(req.arg1, req.arg2);
+        bool is_path_arg = !req.arg2.empty() && (req.arg2[0] == '/' || req.arg2[0] == '.');
+        auto args = deep::imobile::LibimobiledeviceEngine::build_command_args(
+            req.arg1, is_path_arg ? "" : req.arg2, is_path_arg ? req.arg2 : "");
         std::ostringstream oss;
         for (std::size_t i = 0; i < args.size(); ++i) {
             if (i > 0) oss << " ";
@@ -8329,9 +8372,11 @@ ToolCallResponse CopilotBridge::dispatch(const ToolCallRequest& req) {
     }
 
     if (req.tool_name == "imobile.exec") {
-        auto args = deep::imobile::LibimobiledeviceEngine::build_command_args(req.arg1, req.arg2);
+        bool is_path_arg = !req.arg2.empty() && (req.arg2[0] == '/' || req.arg2[0] == '.');
+        auto args = deep::imobile::LibimobiledeviceEngine::build_command_args(
+            req.arg1, is_path_arg ? "" : req.arg2, is_path_arg ? req.arg2 : "");
         if (args.empty()) {
-            return finish({false, false, "invalid imobile action or udid (supported: list, info, pair, validate, battery, apps, devmode, activate, activation_state, deactivate)"});
+            return finish({false, false, "invalid imobile action or udid (supported: list, info, pair, validate, unpair, battery, apps, devmode, activate, activation_state, deactivate, enter_recovery, restart, shutdown, sleep, diagnostics_all, mobilegestalt, provision_list, device_name, sync_date, screenshot, backup, crashreport)"});
         }
         std::string bin = args[0];
         std::vector<std::string> exec_args(args.begin() + 1, args.end());

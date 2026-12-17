@@ -9,6 +9,7 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
     case disasm = "Binary & Ghidra"
     case cdt = "Eclipse CDT / Codan"
     case ios = "Apple iOS & Activation"
+    case factory = "Factory & Recovery"
     case omni = "OmniDiag & Rescue"
     case usb = "USB & Hardware Bus"
     case forensics = "Forensics & MVT"
@@ -25,6 +26,7 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .disasm: return "cpu"
         case .cdt: return "curlybraces.square"
         case .ios: return "iphone.gen3"
+        case .factory: return "gearshape.2.fill"
         case .omni: return "wrench.and.screwdriver.fill"
         case .usb: return "cable.connector"
         case .forensics: return "magnifyingglass.circle"
@@ -41,6 +43,7 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .disasm: return "x86/x86-64 disassembly, syscalls, Mach-O/ELF/PE & Ghidra headless"
         case .cdt: return "C/C++ preprocessing, symbol indexing & Codan static analysis"
         case .ios: return "Live iOS activation, pairing, device info, battery, apps & plist parsers"
+        case .factory: return "iOS & Android factory diagnostics, recovery/EDL/bootloader reboots, backups, slots & wipes"
         case .omni: return "OmniRescueCpp v4.1.0 hardware/firmware rescue, ISP, Firehose, PIT & ADB/Fastboot"
         case .usb: return "macOS/Linux USB bus enumeration, allowlist policy & tool detection"
         case .forensics: return "MVT ingestion, stalkerware/domain IOCs, DEX inspection & Android kits"
@@ -731,9 +734,221 @@ let kZpxTools: [ZpxToolSpec] = [
         toolName: "fastboot",
         actionFlow: "Executes platform-tools/fastboot devices",
         expectedOutcome: "Lists Android devices currently in Fastboot/Bootloader mode",
-        prereqs: "Uses /Users/grey/Downloads/platform-tools/fastboot",
+        prereqs: "Uses platform-tools/fastboot",
         arg1Label: "Fastboot Arguments", arg1Placeholder: "devices",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "devices", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7b. Factory & Recovery (26 iOS + Android + Bootloader + OmniRescue tools)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "factory.ios_diag_all", category: .factory, backend: .zerophoenix, title: "iOS Factory: Full Hardware Diagnostics",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicediagnostics [-u UDID] diagnostics All",
+        expectedOutcome: "Dumps factory GasGauge, WiFi, HDMI, Bluetooth, NAND & sensor health plist",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "diagnostics_all",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "diagnostics_all", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_gestalt", category: .factory, backend: .zerophoenix, title: "iOS Factory: MobileGestalt Hardware Keys",
+        toolName: "imobile.exec",
+        actionFlow: "Queries UniqueChipID, HardwarePlatform, SerialNumber, RegionInfo & Battery",
+        expectedOutcome: "Returns Apple MobileGestalt silicon/factory identity keys",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "mobilegestalt",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "mobilegestalt", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_recovery", category: .factory, backend: .zerophoenix, title: "iOS Factory: Enter Recovery Mode",
+        toolName: "imobile.exec",
+        actionFlow: "Executes ideviceenterrecovery <UDID>",
+        expectedOutcome: "Reboots target iOS device into Recovery Mode for IPSW restore/service",
+        prereqs: "Requires explicit UDID (get from iOS: List Connected Devices)",
+        arg1Label: "Action", arg1Placeholder: "enter_recovery",
+        arg2Label: "UDID (required)", arg2Placeholder: "00008130-001234567890001E", defaultArg1: "enter_recovery", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_restart", category: .factory, backend: .zerophoenix, title: "iOS Factory: Restart Device",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicediagnostics [-u UDID] restart",
+        expectedOutcome: "Cleanly reboots connected iOS device",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "restart",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "restart", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_shutdown", category: .factory, backend: .zerophoenix, title: "iOS Factory: Shutdown Device",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicediagnostics [-u UDID] shutdown",
+        expectedOutcome: "Powers off connected iOS device cleanly",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "shutdown",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "shutdown", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_sleep", category: .factory, backend: .zerophoenix, title: "iOS Factory: Sleep Device",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicediagnostics [-u UDID] sleep",
+        expectedOutcome: "Puts connected iOS device into low-power sleep state",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "sleep",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "sleep", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_backup", category: .factory, backend: .zerophoenix, title: "iOS Factory: Full Backup (Pre-Reset)",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicebackup2 backup --full <dir>",
+        expectedOutcome: "Creates a full local backup before factory erase/restore",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "backup",
+        arg2Label: "Backup Output Dir", arg2Placeholder: "/tmp/ios_backup", defaultArg1: "backup", defaultArg2: "/tmp/ios_backup", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_crash", category: .factory, backend: .zerophoenix, title: "iOS Factory: Extract Crash & Panic Logs",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicecrashreport -e <dir>",
+        expectedOutcome: "Pulls panic-full and crash reports from iOS device for hardware triage",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "crashreport",
+        arg2Label: "Output Dir", arg2Placeholder: "/tmp/ios_crashes", defaultArg1: "crashreport", defaultArg2: "/tmp/ios_crashes", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_provision", category: .factory, backend: .zerophoenix, title: "iOS Factory: List Provisioning Profiles",
+        toolName: "imobile.exec",
+        actionFlow: "Executes ideviceprovision [-u UDID] list",
+        expectedOutcome: "Lists installed enterprise/developer provisioning profiles",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "provision_list",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "provision_list", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_unpair", category: .factory, backend: .zerophoenix, title: "iOS Factory: Unpair / Clear Trust",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicepair [-u UDID] unpair",
+        expectedOutcome: "Removes lockdown pairing record between this Mac and the iOS device",
+        prereqs: "Requires libimobiledevice",
+        arg1Label: "Action", arg1Placeholder: "unpair",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "unpair", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_sync_date", category: .factory, backend: .zerophoenix, title: "iOS Factory: Sync Device RTC Clock",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicedate [-u UDID] -s",
+        expectedOutcome: "Synchronizes iOS hardware clock to Mac system time (fixes TLS/activation drift)",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "sync_date",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "sync_date", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_screenshot", category: .factory, backend: .zerophoenix, title: "iOS Factory: Capture Live Screenshot",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicescreenshot <out.png>",
+        expectedOutcome: "Saves live iOS display framebuffer to PNG file",
+        prereqs: "Requires libimobiledevice + Developer Disk Image mounted",
+        arg1Label: "Action", arg1Placeholder: "screenshot",
+        arg2Label: "Output PNG Path", arg2Placeholder: "/tmp/ios_screenshot.png", defaultArg1: "screenshot", defaultArg2: "/tmp/ios_screenshot.png", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_getprop", category: .factory, backend: .adb, title: "Android Factory: Dump Build & Hardware Props",
+        toolName: "adb",
+        actionFlow: "Executes adb shell getprop",
+        expectedOutcome: "Dumps all ro.product.*, ro.boot.*, baseband, AVB & factory build properties",
+        prereqs: "Requires USB debugging enabled on Android device",
+        arg1Label: "ADB Arguments", arg1Placeholder: "shell getprop",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell getprop", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_battery", category: .factory, backend: .adb, title: "Android Factory: Battery & Charging Telemetry",
+        toolName: "adb",
+        actionFlow: "Executes adb shell dumpsys battery",
+        expectedOutcome: "Outputs live voltage, temperature, charge counter, health & AC/USB status",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "shell dumpsys battery",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell dumpsys battery", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_packages", category: .factory, backend: .adb, title: "Android Factory: List 3rd-Party Packages",
+        toolName: "adb",
+        actionFlow: "Executes adb shell cmd package list packages -3",
+        expectedOutcome: "Lists all user-installed packages for debloat or stalkerware audit",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "shell cmd package list packages -3",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell cmd package list packages -3", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_reboot_recovery", category: .factory, backend: .adb, title: "Android Factory: Reboot to Recovery Mode",
+        toolName: "adb",
+        actionFlow: "Executes adb reboot recovery",
+        expectedOutcome: "Reboots Android device into Recovery Mode (factory wipe / OTA sideload)",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "reboot recovery",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "reboot recovery", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_reboot_bootloader", category: .factory, backend: .adb, title: "Android Factory: Reboot to Bootloader / Fastboot",
+        toolName: "adb",
+        actionFlow: "Executes adb reboot bootloader",
+        expectedOutcome: "Reboots Android device directly into Fastboot bootloader mode",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "reboot bootloader",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "reboot bootloader", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_reboot_edl", category: .factory, backend: .adb, title: "Android Factory: Reboot to Qualcomm EDL (9008)",
+        toolName: "adb",
+        actionFlow: "Executes adb reboot edl",
+        expectedOutcome: "Reboots supported Qualcomm devices into Emergency Download (QDLoader 9008) mode",
+        prereqs: "Requires Qualcomm SoC + USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "reboot edl",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "reboot edl", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_sideload", category: .factory, backend: .adb, title: "Android Factory: Sideload OTA / Factory Zip",
+        toolName: "adb",
+        actionFlow: "Executes adb sideload <ota.zip>",
+        expectedOutcome: "Streams signed OTA or factory update package to device in ADB sideload mode",
+        prereqs: "Boot device into Recovery → Apply update from ADB",
+        arg1Label: "ADB Arguments (sideload /path/to/ota.zip)", arg1Placeholder: "sideload /path/to/ota.zip",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "sideload ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.fb_getvar_all", category: .factory, backend: .fastboot, title: "Fastboot Factory: Dump All Variables (getvar all)",
+        toolName: "fastboot",
+        actionFlow: "Executes fastboot getvar all",
+        expectedOutcome: "Dumps bootloader version, lock state, active slot, serial, partitions & ARB index",
+        prereqs: "Device must be in Fastboot/Bootloader mode",
+        arg1Label: "Fastboot Arguments", arg1Placeholder: "getvar all",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "getvar all", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.fb_oem_info", category: .factory, backend: .fastboot, title: "Fastboot Factory: OEM Device & Lock Info",
+        toolName: "fastboot",
+        actionFlow: "Executes fastboot oem device-info",
+        expectedOutcome: "Reports bootloader unlocked, critical-unlocked, charger screen & tamper flags",
+        prereqs: "Device must be in Fastboot/Bootloader mode",
+        arg1Label: "Fastboot Arguments", arg1Placeholder: "oem device-info",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "oem device-info", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.fb_set_slot", category: .factory, backend: .fastboot, title: "Fastboot Factory: Switch Active A/B Slot",
+        toolName: "fastboot",
+        actionFlow: "Executes fastboot set_active <a|b>",
+        expectedOutcome: "Switches active A/B seamless update slot to recover from bad OTA bootloop",
+        prereqs: "Device must be in Fastboot mode (unlocked bootloader)",
+        arg1Label: "Fastboot Arguments (set_active a | b)", arg1Placeholder: "set_active a",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "set_active a", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.fb_wipe", category: .factory, backend: .fastboot, title: "Fastboot Factory: Wipe Userdata & Cache (-w)",
+        toolName: "fastboot",
+        actionFlow: "Executes fastboot -w",
+        expectedOutcome: "Performs factory erase of userdata and cache partitions in Fastboot",
+        prereqs: "DESTRUCTIVE: erases all user data on connected Fastboot device",
+        arg1Label: "Fastboot Arguments", arg1Placeholder: "-w",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "-w", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.fb_reboot", category: .factory, backend: .fastboot, title: "Fastboot Factory: Reboot System / Fastbootd",
+        toolName: "fastboot",
+        actionFlow: "Executes fastboot reboot [fastboot|recovery|bootloader]",
+        expectedOutcome: "Reboots device out of Fastboot into Android OS, userspace fastbootd, or Recovery",
+        prereqs: "Device must be in Fastboot mode",
+        arg1Label: "Fastboot Arguments (reboot | reboot fastboot | reboot recovery)", arg1Placeholder: "reboot",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "reboot", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.omni_setup_host", category: .factory, backend: .omnirescue, title: "OmniRescue: Host USB / IOKit / udev Setup",
+        toolName: "setup-host",
+        actionFlow: "Runs omnirescue setup-host",
+        expectedOutcome: "Prints macOS IOKit, Linux udev, and WinUSB host driver setup instructions",
+        prereqs: nil,
+        arg1Label: "Extra Options", arg1Placeholder: "(none)",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.omni_verify_loader", category: .factory, backend: .omnirescue, title: "OmniRescue: Verify Loader SHA-256/512",
+        toolName: "verify-loader",
+        actionFlow: "Runs omnirescue verify-loader <file> [expected_sha256]",
+        expectedOutcome: "Computes SHA-256/512 digest of Firehose/factory loader and quarantines on mismatch",
+        prereqs: "Select a firmware or Firehose loader binary",
+        arg1Label: "Loader File Path", arg1Placeholder: "/path/to/loader.elf",
+        arg2Label: "Expected SHA-256 (optional)", arg2Placeholder: "", defaultArg1: "", defaultArg2: "", pickerMode: .file),
 
     // =========================================================================
     // 8. USB & Hardware Bus (4 tools)
@@ -1829,6 +2044,7 @@ struct ZeroPhoenixApp: App {
             }
 
             CommandMenu("OmniDiag & Devices") {
+                categoryMenu(.factory)
                 categoryMenu(.omni)
                 categoryMenu(.ios)
                 categoryMenu(.usb)
