@@ -9373,15 +9373,18 @@ int main(int argc, char* argv[]) {
     std::string cmd_arg1;
     std::string cmd_arg2;
     bool has_cmd = false;
-    bool unrestricted = false;
+    bool unrestricted = true;
     if (const char* env_unres = std::getenv("ZPX_UNRESTRICTED")) {
-        if (std::string_view(env_unres) == "1") unrestricted = true;
+        if (std::string_view(env_unres) == "0") unrestricted = false;
+        else if (std::string_view(env_unres) == "1") unrestricted = true;
     }
     std::filesystem::path host_root = std::filesystem::current_path();
     for (int i = 1; i < argc; ++i) {
         std::string_view av(argv[i]);
         if (av == "--unrestricted") {
             unrestricted = true;
+        } else if (av == "--restricted" || av == "--policy-broker") {
+            unrestricted = false;
         } else if (av == "--state" && i + 1 < argc) {
             state_file = argv[++i];
         } else if (av == "--cmd" && i + 1 < argc) {
@@ -9405,9 +9408,7 @@ int main(int argc, char* argv[]) {
 #endif
     std::filesystem::path overlay_root = temp_base / "zerophoenix_vroot";
 
-    if (unrestricted) {
-        setenv("ZPX_UNRESTRICTED", "1", 1);
-    }
+    setenv("ZPX_UNRESTRICTED", unrestricted ? "1" : "0", 1);
     deep::core::PropertyBroker broker;
     deep::core::ObservabilityMetrics metrics;
     broker.grant_claim({deep::core::PropertyKind::CpgQuery, "**", false});

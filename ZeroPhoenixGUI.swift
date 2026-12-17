@@ -1046,7 +1046,7 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var showSettingsSheet: Bool = false
 
     // Internal PropertyBroker Unrestricted Mode
-    @Published var unrestrictedMode: Bool = false
+    @Published var unrestrictedMode: Bool = true
 
     // AI Assist endpoint configuration
     @Published var llmHost: String = "127.0.0.1"
@@ -1245,7 +1245,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         switch selectedTool.backend {
         case .zerophoenix:
             var parts = [shellQuote(binaryPath)]
-            if unrestrictedMode { parts.append("--unrestricted") }
+            parts.append(unrestrictedMode ? "--unrestricted" : "--restricted")
             parts.append(contentsOf: ["--state", shellQuote(statePath), "--cmd", shellQuote(selectedTool.toolName)])
             if !arg1.isEmpty { parts.append(shellQuote(arg1)) }
             if !arg2.isEmpty { parts.append(shellQuote(arg2)) }
@@ -1328,7 +1328,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         switch selectedTool.backend {
         case .zerophoenix:
             var args: [String] = []
-            if unrestrictedMode { args.append("--unrestricted") }
+            args.append(unrestrictedMode ? "--unrestricted" : "--restricted")
             args.append(contentsOf: ["--state", statePath, "--cmd", selectedTool.toolName, arg1, arg2])
             execute(executable: binaryPath, arguments: args)
         case .omnirescue:
