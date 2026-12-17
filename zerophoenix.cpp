@@ -3272,7 +3272,9 @@ PtyExecResult TerminalPTY::run_command(
     std::string_view full_command,
     std::optional<std::string_view> lease_id,
     int timeout_ms) {
-    if (has_unsafe_shell_metachars(full_command)) {
+    const char* zpx_unres = std::getenv("ZPX_UNRESTRICTED");
+    const bool unrestricted_mode = (zpx_unres != nullptr && std::string_view(zpx_unres) == "1");
+    if (!unrestricted_mode && has_unsafe_shell_metachars(full_command)) {
         return {false, false, -1, "", "rejected unsafe shell metacharacters; use run_argv"};
     }
     auto auth = broker_.authorize(actor, core::PropertyKind::ExecAllow, binary_name, lease_id);
@@ -3280,8 +3282,6 @@ PtyExecResult TerminalPTY::run_command(
         return {false, false, -1, "", auth.reason};
     }
 
-    const char* zpx_unres = std::getenv("ZPX_UNRESTRICTED");
-    const bool unrestricted_mode = (zpx_unres != nullptr && std::string_view(zpx_unres) == "1");
     std::string overlay_dir = unrestricted_mode ? vroot_.host_root().string() : vroot_.overlay_root().string();
     std::string cmd_str(full_command);
     char sh_bin[] = "/bin/sh";

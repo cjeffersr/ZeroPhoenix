@@ -13,6 +13,8 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
     case omni = "OmniDiag & Rescue"
     case usb = "USB & Hardware Bus"
     case forensics = "Forensics & MVT"
+    case macos = "macOS System & Hardware"
+    case network = "Network & RF Diagnostics"
     case vroot = "VirtualRoot & PTY"
     case system = "Audit & Telemetry"
 
@@ -30,6 +32,8 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .omni: return "wrench.and.screwdriver.fill"
         case .usb: return "cable.connector"
         case .forensics: return "magnifyingglass.circle"
+        case .macos: return "desktopcomputer"
+        case .network: return "network"
         case .vroot: return "terminal"
         case .system: return "gauge.with.dots.needle.33percent"
         }
@@ -47,6 +51,8 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .omni: return "OmniRescueCpp v4.1.0 hardware/firmware rescue, ISP, Firehose, PIT & ADB/Fastboot"
         case .usb: return "macOS/Linux USB bus enumeration, allowlist policy & tool detection"
         case .forensics: return "MVT ingestion, stalkerware/domain IOCs, DEX inspection & Android kits"
+        case .macos: return "macOS hardware, USB/PCI/APFS, power, SIP/Gatekeeper, Mach-O & unrestricted shell"
+        case .network: return "Interfaces, routes, open ports, DNS, ARP, Wi-Fi, ping, traceroute & TLS certs"
         case .vroot: return "Copy-on-write virtual overlay filesystem & brokered PTY shell execution"
         case .system: return "PropertyBroker authorization audit trail & RED latency telemetry"
         }
@@ -58,6 +64,7 @@ enum ZpxBackend: Hashable {
     case omnirescue
     case adb
     case fastboot
+    case shell
 }
 
 enum ZpxArg1PickerMode {
@@ -949,6 +956,318 @@ let kZpxTools: [ZpxToolSpec] = [
         prereqs: "Select a firmware or Firehose loader binary",
         arg1Label: "Loader File Path", arg1Placeholder: "/path/to/loader.elf",
         arg2Label: "Expected SHA-256 (optional)", arg2Placeholder: "", defaultArg1: "", defaultArg2: "", pickerMode: .file),
+    ZpxToolSpec(
+        id: "factory.ios_syslog", category: .factory, backend: .shell, title: "iOS Factory: Live Syslog Capture (5s)",
+        toolName: "idevicesyslog",
+        actionFlow: "Captures 5 seconds of live iOS syslog stream over USB",
+        expectedOutcome: "Outputs real-time iOS kernel, SpringBoard, and daemon logs",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "idevicesyslog",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "idevicesyslog & pid=$!; sleep 5; kill $pid 2>/dev/null || true", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_name", category: .factory, backend: .zerophoenix, title: "iOS Factory: Get Device Name",
+        toolName: "imobile.exec",
+        actionFlow: "Executes idevicename [-u UDID]",
+        expectedOutcome: "Prints configured iOS device name",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Action", arg1Placeholder: "device_name",
+        arg2Label: "UDID (optional)", arg2Placeholder: "", defaultArg1: "device_name", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_mounted_imgs", category: .factory, backend: .shell, title: "iOS Factory: List Mounted Disk Images",
+        toolName: "ideviceimagemounter",
+        actionFlow: "Executes ideviceimagemounter list",
+        expectedOutcome: "Lists mounted Developer/Factory disk image signatures on iOS device",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceimagemounter list",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceimagemounter list", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.ios_btlogger", category: .factory, backend: .shell, title: "iOS Factory: Bluetooth Packet Capture (5s)",
+        toolName: "idevicebtlogger",
+        actionFlow: "Captures 5 seconds of iOS Bluetooth HCI traffic via idevicebtlogger",
+        expectedOutcome: "Outputs Bluetooth HCI log summary for RF/pairing triage",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "idevicebtlogger",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "idevicebtlogger & pid=$!; sleep 5; kill $pid 2>/dev/null || true", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_bugreport", category: .factory, backend: .adb, title: "Android Factory: Full Bugreport Zip",
+        toolName: "adb",
+        actionFlow: "Executes adb bugreport /tmp/android_bugreport.zip",
+        expectedOutcome: "Generates complete Android factory diagnostic bugreport archive",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "bugreport /tmp/android_bugreport.zip",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "bugreport /tmp/android_bugreport.zip", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_logcat", category: .factory, backend: .adb, title: "Android Factory: Dump Logcat (Last 200 Lines)",
+        toolName: "adb",
+        actionFlow: "Executes adb logcat -d -t 200",
+        expectedOutcome: "Dumps the most recent 200 Android system/crash logcat entries",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "logcat -d -t 200",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "logcat -d -t 200", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_screencap", category: .factory, backend: .shell, title: "Android Factory: Capture Screen PNG",
+        toolName: "adb screencap",
+        actionFlow: "Executes adb exec-out screencap -p > /tmp/android_screen.png",
+        expectedOutcome: "Saves live Android display screenshot to /tmp/android_screen.png",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb exec-out screencap -p > /tmp/android_screen.png",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb exec-out screencap -p > /tmp/android_screen.png && ls -lh /tmp/android_screen.png", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_df", category: .factory, backend: .adb, title: "Android Factory: Partition & Storage Usage",
+        toolName: "adb",
+        actionFlow: "Executes adb shell df -h",
+        expectedOutcome: "Lists mounted Android partitions, sizes, and free capacity",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "shell df -h",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell df -h", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.adb_selinux", category: .factory, backend: .shell, title: "Android Factory: SELinux & Verified Boot State",
+        toolName: "adb selinux/avb",
+        actionFlow: "Queries getenforce, ro.boot.verifiedbootstate, and ro.boot.flash.locked",
+        expectedOutcome: "Reports SELinux mode, AVB verified boot color, and bootloader lock state",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell getenforce",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "echo -n 'SELinux: '; adb shell getenforce; echo -n 'VerifiedBoot: '; adb shell getprop ro.boot.verifiedbootstate; echo -n 'FlashLocked: '; adb shell getprop ro.boot.flash.locked", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "factory.fb_flash", category: .factory, backend: .fastboot, title: "Fastboot Factory: Flash Partition Image",
+        toolName: "fastboot",
+        actionFlow: "Executes fastboot flash <partition> <image.img>",
+        expectedOutcome: "Flashes raw/sparse partition image (boot, vbmeta, recovery, system) in Fastboot",
+        prereqs: "Device must be in Fastboot mode with unlocked bootloader",
+        arg1Label: "Fastboot Arguments (flash <partition> <path>)", arg1Placeholder: "flash boot /path/to/boot.img",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "flash boot ", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7c. macOS System & Hardware (18 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "macos.hw_profile", category: .macos, backend: .shell, title: "macOS: System & Apple Silicon Profile",
+        toolName: "system_profiler",
+        actionFlow: "Runs system_profiler SPHardwareDataType SPSoftwareDataType",
+        expectedOutcome: "Outputs Mac model, chip, core count, RAM, serial, and macOS build",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "system_profiler SPHardwareDataType SPSoftwareDataType",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "system_profiler SPHardwareDataType SPSoftwareDataType", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.usb_tree", category: .macos, backend: .shell, title: "macOS: Full USB Device Tree",
+        toolName: "system_profiler SPUSBDataType",
+        actionFlow: "Runs system_profiler SPUSBDataType",
+        expectedOutcome: "Lists every USB controller, hub, VID:PID, current draw, and speed",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "system_profiler SPUSBDataType",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "system_profiler SPUSBDataType", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.tb_pci", category: .macos, backend: .shell, title: "macOS: Thunderbolt & PCI Bus",
+        toolName: "system_profiler SPThunderboltDataType",
+        actionFlow: "Runs system_profiler SPThunderboltDataType SPPCIDataType",
+        expectedOutcome: "Outputs Thunderbolt/USB4 buses and attached PCIe devices",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "system_profiler SPThunderboltDataType SPPCIDataType",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "system_profiler SPThunderboltDataType SPPCIDataType", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.disks", category: .macos, backend: .shell, title: "macOS: Storage, NVMe & APFS Volumes",
+        toolName: "diskutil",
+        actionFlow: "Runs diskutil list && diskutil apfs list",
+        expectedOutcome: "Lists physical disks, partitions, and APFS container/volume hierarchy",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "diskutil list",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "diskutil list && diskutil apfs list", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.power", category: .macos, backend: .shell, title: "macOS: Battery & Power Health",
+        toolName: "pmset / SPPowerDataType",
+        actionFlow: "Runs pmset -g batt && system_profiler SPPowerDataType",
+        expectedOutcome: "Reports battery cycle count, max capacity, condition, and AC adapter wattage",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "pmset -g batt",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "pmset -g batt && system_profiler SPPowerDataType", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.thermal", category: .macos, backend: .shell, title: "macOS: Thermal & CPU Telemetry",
+        toolName: "pmset -g therm",
+        actionFlow: "Reads pmset -g therm and sysctl CPU/memory hardware counters",
+        expectedOutcome: "Outputs CPU speed limit, thermal warnings, and core/RAM specs",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "pmset -g therm",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "pmset -g therm; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.ps", category: .macos, backend: .shell, title: "macOS: Top Running Processes (CPU)",
+        toolName: "ps aux -r",
+        actionFlow: "Lists top 35 processes sorted by CPU usage",
+        expectedOutcome: "Shows PID, user, %CPU, %MEM, and command path",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ps aux -r | head -n 35",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ps aux -r | head -n 35", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.launchctl", category: .macos, backend: .shell, title: "macOS: LaunchDaemons & LaunchAgents",
+        toolName: "launchctl list",
+        actionFlow: "Runs launchctl list | head -n 80",
+        expectedOutcome: "Lists active user/system launchd jobs with PID and exit status",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "launchctl list",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "launchctl list | head -n 80", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.sysext", category: .macos, backend: .shell, title: "macOS: System Extensions Status",
+        toolName: "systemextensionsctl",
+        actionFlow: "Runs systemextensionsctl list",
+        expectedOutcome: "Lists installed DriverKit, Network, and EndpointSecurity system extensions",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "systemextensionsctl list",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "systemextensionsctl list", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.security_state", category: .macos, backend: .shell, title: "macOS: SIP, Gatekeeper & FileVault Status",
+        toolName: "csrutil / spctl / fdesetup",
+        actionFlow: "Queries csrutil status, spctl --status, and fdesetup status",
+        expectedOutcome: "Displays current macOS security posture (read-only)",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "csrutil status",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "csrutil status; spctl --status 2>&1 || true; fdesetup status 2>&1 || true", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.codesign", category: .macos, backend: .shell, title: "macOS: Inspect App Signature & Entitlements",
+        toolName: "codesign -dvv",
+        actionFlow: "Runs codesign -dvv --entitlements :- <app_or_bin>",
+        expectedOutcome: "Displays TeamID, CDHash, hardened runtime flags, and XML entitlements",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "codesign -dvv --entitlements :- /Users/grey/Desktop/ZeroPhoenix.app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "codesign -dvv --entitlements :- /Users/grey/Desktop/ZeroPhoenix.app 2>&1", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.otool", category: .macos, backend: .shell, title: "macOS: Mach-O Linked Dylibs (otool -L)",
+        toolName: "otool -L",
+        actionFlow: "Runs otool -L on a Mach-O binary",
+        expectedOutcome: "Lists all shared libraries, frameworks, and compatibility versions",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "otool -L /opt/homebrew/bin/ideviceactivation",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "otool -L /opt/homebrew/bin/ideviceactivation", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.strings", category: .macos, backend: .shell, title: "macOS: Extract Printable Binary Strings",
+        toolName: "strings",
+        actionFlow: "Runs strings -n 6 <file> | head -n 200",
+        expectedOutcome: "Extracts embedded ASCII strings, URLs, and identifiers from any binary",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "strings -n 6 /path/to/bin | head -n 200",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "strings -n 6 /Users/grey/Desktop/ZeroPhoenix/zerophoenix | head -n 120", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.nm", category: .macos, backend: .shell, title: "macOS: Binary Exported Symbols (nm)",
+        toolName: "nm -gU",
+        actionFlow: "Runs nm -gU <bin> | head -n 200",
+        expectedOutcome: "Lists exported global symbols in Mach-O executable or dylib",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "nm -gU /path/to/bin | head -n 200",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "nm -gU /opt/homebrew/bin/ideviceactivation | head -n 120", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.brew", category: .macos, backend: .shell, title: "macOS: Homebrew Formulae & Casks",
+        toolName: "brew list",
+        actionFlow: "Runs brew list --versions && brew list --cask --versions",
+        expectedOutcome: "Inventories all installed Homebrew CLI packages and GUI casks",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "brew list --versions",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "brew list --versions && echo '--- CASKS ---' && brew list --cask --versions", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.logs", category: .macos, backend: .shell, title: "macOS: Recent Unified System Logs (5m)",
+        toolName: "log show",
+        actionFlow: "Runs log show --last 5m --style compact | tail -n 100",
+        expectedOutcome: "Shows recent macOS unified log entries for USB, kernel, and app errors",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "log show --last 5m --style compact | tail -n 100",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "log show --last 5m --style compact | tail -n 100", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.perm_helper", category: .macos, backend: .shell, title: "macOS: ZeroPhoenix Permission Helper Audit",
+        toolName: "permission_helper.sh",
+        actionFlow: "Runs /Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --check",
+        expectedOutcome: "Audits signatures, quarantine, toolchains, usbmuxd, iOS trust, and ADB",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --check",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --check", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "macos.custom_shell", category: .macos, backend: .shell, title: "Unrestricted Host Shell (bash -lc)",
+        toolName: "bash -lc",
+        actionFlow: "Executes any shell command, pipe, loop, or script directly in bash -lc",
+        expectedOutcome: "Captures full stdout/stderr and exit code with zero argument restrictions",
+        prereqs: nil,
+        arg1Label: "Shell Command / Pipeline", arg1Placeholder: "ls -la | head -n 30",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "uname -a && pwd && ls -la", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7d. Network & RF Diagnostics (10 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "net.ifconfig", category: .network, backend: .shell, title: "Net: Interfaces & IP Addresses",
+        toolName: "ifconfig",
+        actionFlow: "Runs ifconfig",
+        expectedOutcome: "Lists all active network interfaces, MAC addresses, IPv4/IPv6 & MTU",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ifconfig",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ifconfig", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.routes", category: .network, backend: .shell, title: "Net: Routing Table",
+        toolName: "netstat -rn",
+        actionFlow: "Runs netstat -rn",
+        expectedOutcome: "Displays IPv4/IPv6 kernel routing table and default gateways",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "netstat -rn",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "netstat -rn", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.listen", category: .network, backend: .shell, title: "Net: Listening TCP/UDP Ports",
+        toolName: "lsof -i -P -n",
+        actionFlow: "Runs lsof -i -P -n | grep LISTEN",
+        expectedOutcome: "Lists all local services and PIDs listening on TCP ports (Ollama, ADB, etc.)",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "lsof -i -P -n | grep LISTEN",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "lsof -i -P -n | grep LISTEN || true", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.conns", category: .network, backend: .shell, title: "Net: Active Socket Connections",
+        toolName: "netstat -anv",
+        actionFlow: "Runs netstat -anv | head -n 70",
+        expectedOutcome: "Lists active TCP/UDP sockets, states, and owning PIDs",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "netstat -anv | head -n 70",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "netstat -anv | head -n 70", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.dns", category: .network, backend: .shell, title: "Net: DNS Resolver Configuration",
+        toolName: "scutil --dns",
+        actionFlow: "Runs scutil --dns | head -n 70",
+        expectedOutcome: "Shows active macOS DNS resolvers, search domains, and VPN split-DNS",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "scutil --dns | head -n 70",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "scutil --dns | head -n 70", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.arp", category: .network, backend: .shell, title: "Net: ARP & Local LAN Neighbors",
+        toolName: "arp -a",
+        actionFlow: "Runs arp -a",
+        expectedOutcome: "Lists discovered IP-to-MAC neighbors on the local LAN",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "arp -a",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "arp -a", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.wifi", category: .network, backend: .shell, title: "Net: Wi-Fi & Hardware Ports",
+        toolName: "networksetup / SPAirPortDataType",
+        actionFlow: "Runs networksetup -listallhardwareports && system_profiler SPAirPortDataType",
+        expectedOutcome: "Outputs Wi-Fi interface, channel, PHY mode, and all hardware ports",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "networksetup -listallhardwareports",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "networksetup -listallhardwareports && system_profiler SPAirPortDataType | head -n 55", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.ping", category: .network, backend: .shell, title: "Net: Ping Host (4 Packets)",
+        toolName: "ping",
+        actionFlow: "Runs ping -c 4 <host>",
+        expectedOutcome: "Measures round-trip latency and packet loss to target host",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ping -c 4 1.1.1.1",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ping -c 4 1.1.1.1", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.traceroute", category: .network, backend: .shell, title: "Net: Traceroute (15 Hops)",
+        toolName: "traceroute",
+        actionFlow: "Runs traceroute -m 15 <host>",
+        expectedOutcome: "Traces L3 hops and per-hop latency to destination",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "traceroute -m 15 1.1.1.1",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "traceroute -m 15 1.1.1.1", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "net.tls", category: .network, backend: .shell, title: "Net: Inspect Remote TLS Certificate",
+        toolName: "openssl s_client",
+        actionFlow: "Connects via openssl s_client and decodes X.509 subject, issuer & dates",
+        expectedOutcome: "Outputs certificate chain subject, issuer, validity window & fingerprint",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl s_client -connect apple.com:443 ...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl s_client -connect apple.com:443 -servername apple.com </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates -fingerprint -sha256", defaultArg2: "", pickerMode: .none),
 
     // =========================================================================
     // 8. USB & Hardware Bus (4 tools)
@@ -1482,6 +1801,8 @@ final class ZeroPhoenixRunner: ObservableObject {
             let exe = "\(platformToolsDir)/fastboot"
             let args = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
             return cdPrefix + shellQuote(exe) + (args.isEmpty ? "" : " " + args)
+        case .shell:
+            return cdPrefix + envPrefix + arg1
         }
     }
 
@@ -1565,6 +1886,8 @@ final class ZeroPhoenixRunner: ObservableObject {
             let exe = "\(platformToolsDir)/fastboot"
             let args = arg1.split(separator: " ").map(String.init)
             execute(executable: exe, arguments: args.isEmpty ? ["devices"] : args)
+        case .shell:
+            execute(executable: "/bin/bash", arguments: ["-lc", arg1])
         }
     }
 
@@ -1757,6 +2080,8 @@ struct ContentView: View {
                                 Text("OMNI").font(.caption2.bold()).foregroundStyle(.cyan)
                             } else if tool.backend == .adb || tool.backend == .fastboot {
                                 Text("USB").font(.caption2.bold()).foregroundStyle(.mint)
+                            } else if tool.backend == .shell {
+                                Text("SH").font(.caption2.bold()).foregroundStyle(.orange)
                             }
                         }
                         Text(tool.toolName)
@@ -2054,6 +2379,8 @@ struct ZeroPhoenixApp: App {
             CommandMenu("VRoot & System") {
                 Toggle("Internal Policy: Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
                 Divider()
+                categoryMenu(.macos)
+                categoryMenu(.network)
                 categoryMenu(.vroot)
                 categoryMenu(.system)
                 Divider()
