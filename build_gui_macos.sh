@@ -40,6 +40,14 @@ cat > "${CONTENTS}/Info.plist" << 'PLIST'
   <true/>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>ZeroPhoenix uses Apple Events to run commands and interactive REPL sessions in iTerm2 or Terminal.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>ZeroPhoenix accesses your Desktop folder when analyzing workspaces or exporting artifacts.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>ZeroPhoenix accesses your Downloads folder to locate platform-tools and firmware packages.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>ZeroPhoenix connects to local LLM servers and network-paired iOS devices.</string>
 </dict>
 </plist>
 PLIST
