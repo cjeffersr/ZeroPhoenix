@@ -19,6 +19,10 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
     case network = "Network & RF Diagnostics"
     case devBin = "Dev, Git & Binary Toolkit"
     case permissions = "Permissions & Entitlements"
+    case cryptoPKI = "Crypto, Keys & Certificates"
+    case perf = "Performance & Profiling"
+    case localAI = "Local AI, Ollama & Models"
+    case storage = "Storage, Archives & Disk"
     case vroot = "VirtualRoot & PTY"
     case system = "Audit & Telemetry"
 
@@ -42,6 +46,10 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .network: return "network"
         case .devBin: return "hammer.fill"
         case .permissions: return "hand.raised.fill"
+        case .cryptoPKI: return "key.fill"
+        case .perf: return "speedometer"
+        case .localAI: return "brain.head.profile"
+        case .storage: return "externaldrive.fill"
         case .vroot: return "terminal"
         case .system: return "gauge.with.dots.needle.33percent"
         }
@@ -65,6 +73,10 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .network: return "Interfaces, routes, open ports, DNS, ARP, Wi-Fi, ping, traceroute & TLS certs"
         case .devBin: return "Mach-O/ELF inspection (file, lipo, xxd, objdump, otool, plutil, sqlite3) & Git workflows"
         case .permissions: return "macOS TCC privacy panes, quarantine/codesign, POSIX/ACLs, iOS trust & Android pm/appops"
+        case .cryptoPKI: return "OpenSSL X.509/CSR/AES-256, SSH Ed25519/RSA keygen, CSPRNG tokens & macOS Keychain identities"
+        case .perf: return "CPU/VM/swap/memory pressure, iostat, lsof, process sampling, vmmap, heap & benchmarks"
+        case .localAI: return "Ollama daemon control, model catalog/pull/stop, modelfile inspect & /v1/models probes"
+        case .storage: return "APFS snapshots, df/du, Spotlight, tar/ditto archives, DMG/hdiutil, mdls & dir diffs"
         case .vroot: return "Copy-on-write virtual overlay filesystem & brokered PTY shell execution"
         case .system: return "PropertyBroker authorization audit trail & RED latency telemetry"
         }
@@ -1890,6 +1902,454 @@ let kZpxTools: [ZpxToolSpec] = [
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell dumpsys device_policy | head -n 45 && echo '--- ACCESSIBILITY ---' && adb shell settings get secure enabled_accessibility_services", defaultArg2: "", pickerMode: .none),
 
     // =========================================================================
+    // 7i. Crypto, Keys & Certificates (14 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "pki.ssh_ed25519", category: .cryptoPKI, backend: .shell, title: "Crypto: Generate Ed25519 SSH Keypair",
+        toolName: "ssh-keygen -t ed25519",
+        actionFlow: "Generates a fresh Ed25519 SSH keypair in /tmp/zpx_ed25519",
+        expectedOutcome: "Writes private/public keys and prints SHA-256 fingerprint",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ssh-keygen -t ed25519 -f /tmp/zpx_ed25519 -N ''",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "rm -f /tmp/zpx_ed25519 /tmp/zpx_ed25519.pub && ssh-keygen -t ed25519 -f /tmp/zpx_ed25519 -N '' && ssh-keygen -lf /tmp/zpx_ed25519.pub", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.rsa_4096", category: .cryptoPKI, backend: .shell, title: "Crypto: Generate 4096-bit RSA Keypair",
+        toolName: "openssl genrsa",
+        actionFlow: "Generates 4096-bit RSA private key and exports PEM public key",
+        expectedOutcome: "Writes /tmp/zpx_rsa4096.pem and /tmp/zpx_rsa4096.pub",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl genrsa -out /tmp/zpx_rsa4096.pem 4096",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl genrsa -out /tmp/zpx_rsa4096.pem 4096 2>&1 && openssl rsa -in /tmp/zpx_rsa4096.pem -pubout -out /tmp/zpx_rsa4096.pub 2>&1 && ls -lh /tmp/zpx_rsa4096.*", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.self_signed", category: .cryptoPKI, backend: .shell, title: "Crypto: Generate Self-Signed X.509 Cert",
+        toolName: "openssl req -x509",
+        actionFlow: "Creates 365-day RSA-2048 self-signed X.509 certificate in /tmp",
+        expectedOutcome: "Outputs /tmp/zpx_key.pem and /tmp/zpx_cert.pem with subject/dates",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl req -x509 ...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl req -x509 -newkey rsa:2048 -keyout /tmp/zpx_key.pem -out /tmp/zpx_cert.pem -days 365 -nodes -subj '/CN=ZeroPhoenixLocal' 2>&1 && openssl x509 -in /tmp/zpx_cert.pem -noout -subject -dates", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.decode_x509", category: .cryptoPKI, backend: .shell, title: "Crypto: Decode X.509 Certificate",
+        toolName: "openssl x509 -text",
+        actionFlow: "Parses PEM certificate fields, SANs, key usage, and signature algorithm",
+        expectedOutcome: "Outputs full human-readable X.509 certificate structure",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl x509 -in /tmp/zpx_cert.pem -text -noout",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl x509 -in /tmp/zpx_cert.pem -text -noout", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.decode_csr", category: .cryptoPKI, backend: .shell, title: "Crypto: Decode & Verify CSR",
+        toolName: "openssl req -verify",
+        actionFlow: "Parses and verifies cryptographic signature of a PKCS#10 CSR",
+        expectedOutcome: "Outputs CSR subject, public key, and signature verification status",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl req -in /path/to/request.csr -text -noout -verify",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl req -in /path/to/request.csr -text -noout -verify", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.verify_cert", category: .cryptoPKI, backend: .shell, title: "Crypto: Verify Certificate Chain",
+        toolName: "openssl verify",
+        actionFlow: "Validates X.509 certificate against trusted CA bundle",
+        expectedOutcome: "Reports OK or chain verification error code",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl verify /tmp/zpx_cert.pem",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl verify /tmp/zpx_cert.pem", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.rand_hex", category: .cryptoPKI, backend: .shell, title: "Crypto: Generate 32-Byte CSPRNG Hex Token",
+        toolName: "openssl rand -hex 32",
+        actionFlow: "Reads 256 bits of cryptographic entropy via OpenSSL CSPRNG",
+        expectedOutcome: "Outputs 64-character hex secret key",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl rand -hex 32",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl rand -hex 32", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.rand_b64", category: .cryptoPKI, backend: .shell, title: "Crypto: Generate 32-Byte Base64 Secret",
+        toolName: "openssl rand -base64 32",
+        actionFlow: "Reads 256 bits of cryptographic entropy encoded as Base64",
+        expectedOutcome: "Outputs Base64 secret string",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl rand -base64 32",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl rand -base64 32", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.aes_enc", category: .cryptoPKI, backend: .shell, title: "Crypto: AES-256-CBC Encrypt File (PBKDF2)",
+        toolName: "openssl enc -aes-256-cbc",
+        actionFlow: "Encrypts target file with AES-256-CBC + PBKDF2 key derivation + salt",
+        expectedOutcome: "Writes encrypted .enc file",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl enc -aes-256-cbc -pbkdf2 -salt -in <in> -out <out.enc> -pass pass:<key>",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl enc -aes-256-cbc -pbkdf2 -salt -in /path/to/in -out /tmp/out.enc -pass pass:changeme", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.aes_dec", category: .cryptoPKI, backend: .shell, title: "Crypto: AES-256-CBC Decrypt File (PBKDF2)",
+        toolName: "openssl enc -d",
+        actionFlow: "Decrypts AES-256-CBC PBKDF2 ciphertext file back to plaintext",
+        expectedOutcome: "Writes decrypted output file",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl enc -d -aes-256-cbc -pbkdf2 -in <in.enc> -out <out> -pass pass:<key>",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl enc -d -aes-256-cbc -pbkdf2 -in /tmp/out.enc -out /tmp/out.dec -pass pass:changeme", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.codesign_ids", category: .cryptoPKI, backend: .shell, title: "Crypto: List macOS Code-Signing Identities",
+        toolName: "security find-identity",
+        actionFlow: "Queries macOS Keychain for valid code-signing certificates",
+        expectedOutcome: "Lists valid Developer ID / Apple Development signing identities",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "security find-identity -v -p codesigning",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "security find-identity -v -p codesigning", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.system_roots", category: .cryptoPKI, backend: .shell, title: "Crypto: List Apple System Root Certs",
+        toolName: "security find-certificate",
+        actionFlow: "Lists Apple root certificates from SystemRootCertificates.keychain",
+        expectedOutcome: "Displays installed Apple root CA aliases",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "security find-certificate -a -c Apple ...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "security find-certificate -a -c 'Apple' /System/Library/Keychains/SystemRootCertificates.keychain | grep 'alis' | head -n 40", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.ssh_fp", category: .cryptoPKI, backend: .shell, title: "Crypto: Inspect SSH Key Fingerprint",
+        toolName: "ssh-keygen -lf",
+        actionFlow: "Computes SHA-256 fingerprint and bit length of SSH public key",
+        expectedOutcome: "Outputs key type, bit length, and SHA-256 fingerprint",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ssh-keygen -lf /tmp/zpx_ed25519.pub",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ssh-keygen -lf /tmp/zpx_ed25519.pub", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "pki.sha512_blake2", category: .cryptoPKI, backend: .shell, title: "Crypto: SHA-512 & BLAKE2b File Digest",
+        toolName: "openssl dgst",
+        actionFlow: "Computes SHA-512 and BLAKE2b-512 digests over target file",
+        expectedOutcome: "Outputs both cryptographic digests for verification",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "openssl dgst -sha512 <file> && openssl dgst -blake2b512 <file>",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl dgst -sha512 /Users/grey/Desktop/ZeroPhoenix/zerophoenix && openssl dgst -blake2b512 /Users/grey/Desktop/ZeroPhoenix/zerophoenix", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7j. Performance, Memory & Profiling (12 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "perf.top", category: .perf, backend: .shell, title: "Perf: Live CPU & Load Snapshot (top -l 1)",
+        toolName: "top -l 1",
+        actionFlow: "Runs non-interactive top snapshot sorted by CPU usage",
+        expectedOutcome: "Displays load averages, CPU breakdown, RAM, and top 20 processes",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "top -l 1 -n 20 -o cpu",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "top -l 1 -n 20 -o cpu", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.vmstat", category: .perf, backend: .shell, title: "Perf: Virtual Memory & Swap Stats (vm_stat)",
+        toolName: "vm_stat",
+        actionFlow: "Runs vm_stat and sysctl vm.swapusage",
+        expectedOutcome: "Reports free, active, wired, compressed pages, and swap usage",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "vm_stat && sysctl vm.swapusage",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "vm_stat && sysctl vm.swapusage", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.mempressure", category: .perf, backend: .shell, title: "Perf: macOS Memory Pressure Summary",
+        toolName: "memory_pressure",
+        actionFlow: "Runs memory_pressure | head -n 35",
+        expectedOutcome: "Reports free percentage and system-wide memory pressure level",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "memory_pressure | head -n 35",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "memory_pressure | head -n 35", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.iostat", category: .perf, backend: .shell, title: "Perf: Disk I/O & CPU Throughput (iostat)",
+        toolName: "iostat",
+        actionFlow: "Samples 3 intervals of disk KB/t, TPS, MB/s, and CPU load",
+        expectedOutcome: "Outputs live NVMe/disk throughput and CPU utilization",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "iostat -d -c 3",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "iostat -d -c 3", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.lsof_fd", category: .perf, backend: .shell, title: "Perf: Top Processes by Open File Descriptors",
+        toolName: "lsof FD count",
+        actionFlow: "Counts open file descriptors per process via lsof",
+        expectedOutcome: "Ranks top 25 processes by FD count to detect leaks",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "lsof | awk '{print $1}' | sort | uniq -c | sort -rn | head -n 25",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "lsof 2>/dev/null | awk '{print $1}' | sort | uniq -c | sort -rn | head -n 25", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.sample", category: .perf, backend: .shell, title: "Perf: Sample Process Call Stack (2s)",
+        toolName: "sample",
+        actionFlow: "Captures 2-second call stack sample of target PID or process name",
+        expectedOutcome: "Outputs hot call stacks to /tmp/zpx_sample.txt",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "sample ZeroPhoenixGUI 2 -file /tmp/zpx_sample.txt",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "sample ZeroPhoenixGUI 2 -file /tmp/zpx_sample.txt && head -n 80 /tmp/zpx_sample.txt", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.vmmap", category: .perf, backend: .shell, title: "Perf: Process Virtual Memory Map (vmmap)",
+        toolName: "vmmap --summary",
+        actionFlow: "Runs vmmap --summary <pid_or_name> | head -n 60",
+        expectedOutcome: "Shows dirty/swapped/resident footprint by memory region type",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "vmmap --summary ZeroPhoenixGUI | head -n 60",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "vmmap --summary ZeroPhoenixGUI | head -n 60", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.heap", category: .perf, backend: .shell, title: "Perf: Process Heap Allocations (heap)",
+        toolName: "heap",
+        actionFlow: "Runs heap <pid_or_name> | head -n 55",
+        expectedOutcome: "Lists top Objective-C/Swift/malloc allocation classes by size",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "heap ZeroPhoenixGUI | head -n 55",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "heap ZeroPhoenixGUI | head -n 55", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.assertions", category: .perf, backend: .shell, title: "Perf: Power & Sleep Assertions (pmset)",
+        toolName: "pmset -g assertions",
+        actionFlow: "Runs pmset -g assertions",
+        expectedOutcome: "Identifies processes preventing display/system sleep",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "pmset -g assertions",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "pmset -g assertions", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.uptime", category: .perf, backend: .shell, title: "Perf: System Uptime & Kernel Boot Time",
+        toolName: "uptime / kern.boottime",
+        actionFlow: "Runs uptime and sysctl kern.boottime",
+        expectedOutcome: "Outputs system uptime, 1/5/15m load averages, and exact boot timestamp",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "uptime && sysctl kern.boottime",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "uptime && sysctl kern.boottime", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.bench_zpx", category: .perf, backend: .shell, title: "Perf: Benchmark ZeroPhoenix Self-Test Suite",
+        toolName: "time zerophoenix --test",
+        actionFlow: "Times full ZeroPhoenix C++23 audit/hardening/Ghidra/LLM test suite",
+        expectedOutcome: "Outputs pass result plus real/user/sys execution times",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "time /Users/grey/Desktop/ZeroPhoenix/zerophoenix --test",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/usr/bin/time -p /Users/grey/Desktop/ZeroPhoenix/zerophoenix --test", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perf.bench_omni", category: .perf, backend: .shell, title: "Perf: Benchmark OmniRescue Self-Test Suite",
+        toolName: "time omnirescue verify",
+        actionFlow: "Times full OmniRescueCpp v4.1.0 9-engine + 12-plugin verification",
+        expectedOutcome: "Outputs verification summary plus real/user/sys execution times",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/usr/bin/time -p omnirescue verify",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/usr/bin/time -p '/Users/grey/Desktop/Organized Desktop/Projects/OmniDiagSuite/OmniRescueCpp/omnirescue' verify", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7k. Local AI, Ollama & Models (12 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "aiops.ollama_list", category: .localAI, backend: .shell, title: "AI: List Installed Ollama Models",
+        toolName: "ollama list",
+        actionFlow: "Runs ollama list",
+        expectedOutcome: "Lists all locally downloaded LLM models, sizes, and digests",
+        prereqs: "Requires ollama installed",
+        arg1Label: "Shell Command", arg1Placeholder: "ollama list",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama list", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.ollama_ps", category: .localAI, backend: .shell, title: "AI: Show Active / Loaded Ollama Models",
+        toolName: "ollama ps",
+        actionFlow: "Runs ollama ps",
+        expectedOutcome: "Shows models currently resident in Apple Silicon unified memory",
+        prereqs: "Requires ollama server running",
+        arg1Label: "Shell Command", arg1Placeholder: "ollama ps",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama ps", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.ollama_status", category: .localAI, backend: .shell, title: "AI: Check Ollama Version & Daemon Status",
+        toolName: "ollama --version",
+        actionFlow: "Checks ollama version and active daemon PID",
+        expectedOutcome: "Confirms whether local Ollama daemon is running",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ollama --version && pgrep -fl ollama",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama --version && (pgrep -fl ollama || echo 'Ollama daemon not running')", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.ollama_serve", category: .localAI, backend: .shell, title: "AI: Start Ollama Background Server",
+        toolName: "ollama serve",
+        actionFlow: "Launches ollama serve in background logging to /tmp/zerophoenix_ollama.log",
+        expectedOutcome: "Starts local OpenAI-compatible inference server on 127.0.0.1:11434",
+        prereqs: "Requires ollama installed",
+        arg1Label: "Shell Command", arg1Placeholder: "nohup ollama serve >/tmp/zerophoenix_ollama.log 2>&1 &",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "pgrep -x ollama >/dev/null || (nohup ollama serve >/tmp/zerophoenix_ollama.log 2>&1 & sleep 2); pgrep -fl ollama", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.pull_qwen", category: .localAI, backend: .shell, title: "AI: Pull qwen2.5-coder:7b Model",
+        toolName: "ollama pull qwen2.5-coder:7b",
+        actionFlow: "Downloads qwen2.5-coder:7b weights into local Ollama store",
+        expectedOutcome: "Installs ZeroPhoenix default coding/RE model (~4.7 GB)",
+        prereqs: "Requires Ollama daemon + internet",
+        arg1Label: "Shell Command", arg1Placeholder: "ollama pull qwen2.5-coder:7b",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama pull qwen2.5-coder:7b", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.pull_llama32", category: .localAI, backend: .shell, title: "AI: Pull llama3.2:3b Fast Model",
+        toolName: "ollama pull llama3.2:3b",
+        actionFlow: "Downloads lightweight llama3.2:3b model for low-latency triage",
+        expectedOutcome: "Installs fast 3B local model (~2.0 GB)",
+        prereqs: "Requires Ollama daemon + internet",
+        arg1Label: "Shell Command", arg1Placeholder: "ollama pull llama3.2:3b",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama pull llama3.2:3b", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.pull_deepseek", category: .localAI, backend: .shell, title: "AI: Pull deepseek-r1:8b Reasoning Model",
+        toolName: "ollama pull deepseek-r1:8b",
+        actionFlow: "Downloads deepseek-r1:8b reasoning model",
+        expectedOutcome: "Installs local chain-of-thought reasoning model",
+        prereqs: "Requires Ollama daemon + internet",
+        arg1Label: "Shell Command", arg1Placeholder: "ollama pull deepseek-r1:8b",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama pull deepseek-r1:8b", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.ollama_show", category: .localAI, backend: .shell, title: "AI: Inspect Model Architecture & Context",
+        toolName: "ollama show",
+        actionFlow: "Runs ollama show qwen2.5-coder:7b",
+        expectedOutcome: "Displays quantization, context length, parameters, and template",
+        prereqs: "Model must be installed",
+        arg1Label: "Shell Command", arg1Placeholder: "ollama show qwen2.5-coder:7b",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama show qwen2.5-coder:7b", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.ollama_run", category: .localAI, backend: .shell, title: "AI: Quick One-Shot Local Prompt",
+        toolName: "ollama run",
+        actionFlow: "Sends a single prompt directly to local Ollama model",
+        expectedOutcome: "Returns direct local LLM response in console",
+        prereqs: "Model must be installed",
+        arg1Label: "Shell Command", arg1Placeholder: "ollama run qwen2.5-coder:7b '...'",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama run qwen2.5-coder:7b 'Summarize Mach-O code signing in 3 concise bullet points.'", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.ollama_stop", category: .localAI, backend: .shell, title: "AI: Unload Running Model (Free RAM)",
+        toolName: "ollama stop",
+        actionFlow: "Runs ollama stop qwen2.5-coder:7b",
+        expectedOutcome: "Unloads model from unified memory immediately",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ollama stop qwen2.5-coder:7b",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ollama stop qwen2.5-coder:7b", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.probe_v1", category: .localAI, backend: .shell, title: "AI: Probe Local OpenAI /v1/models JSON",
+        toolName: "curl /v1/models",
+        actionFlow: "Queries http://127.0.0.1:11434/v1/models via curl",
+        expectedOutcome: "Returns raw OpenAI-compatible model catalog JSON",
+        prereqs: "Requires local LLM server running",
+        arg1Label: "Shell Command", arg1Placeholder: "curl -sS http://127.0.0.1:11434/v1/models",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "curl -sS http://127.0.0.1:11434/v1/models | head -c 2000", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "aiops.ollama_log", category: .localAI, backend: .shell, title: "AI: Tail Ollama Server Log",
+        toolName: "tail ollama.log",
+        actionFlow: "Reads last 60 lines of /tmp/zerophoenix_ollama.log",
+        expectedOutcome: "Shows recent inference requests, GPU layer offload, and errors",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "tail -n 60 /tmp/zerophoenix_ollama.log",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "tail -n 60 /tmp/zerophoenix_ollama.log 2>/dev/null || echo 'No /tmp/zerophoenix_ollama.log yet'", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7l. Storage, Archives & Disk Forensics (16 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "stor.df", category: .storage, backend: .shell, title: "Disk: Mounted Filesystems & Free Space (df -h)",
+        toolName: "df -h",
+        actionFlow: "Runs df -h across all mounted volumes",
+        expectedOutcome: "Lists volume capacity, used bytes, free space, and mount points",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "df -h",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "df -h", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.apfs_snaps", category: .storage, backend: .shell, title: "Disk: List APFS Local Snapshots",
+        toolName: "tmutil listlocalsnapshots",
+        actionFlow: "Runs tmutil listlocalsnapshots /",
+        expectedOutcome: "Lists local APFS Time Machine / OS update snapshots",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "tmutil listlocalsnapshots /",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "tmutil listlocalsnapshots / 2>&1 || true", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.spotlight", category: .storage, backend: .shell, title: "Disk: Spotlight Indexing Status (mdutil)",
+        toolName: "mdutil -s",
+        actionFlow: "Runs mdutil -s /",
+        expectedOutcome: "Reports whether Spotlight indexing is enabled on root volume",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "mdutil -s /",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "mdutil -s /", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.large_files", category: .storage, backend: .shell, title: "Disk: Find Largest Files (>50MB) in Workspace",
+        toolName: "find -size +50M",
+        actionFlow: "Scans workspace for files larger than 50 MB",
+        expectedOutcome: "Lists oversized binaries, firmware images, and archives",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "find . -type f -size +50M -exec ls -lh {} +",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "find . -type f -size +50M -exec ls -lh {} + 2>/dev/null | head -n 40", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.recent_24h", category: .storage, backend: .shell, title: "Disk: Find Recently Modified Files (24h)",
+        toolName: "find -mtime -1",
+        actionFlow: "Finds all files modified within the last 24 hours in workspace",
+        expectedOutcome: "Lists recent file edits with timestamps and sizes",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "find . -maxdepth 4 -type f -mtime -1 -ls",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "find . -maxdepth 4 -type f -mtime -1 -ls 2>/dev/null | head -n 50", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.suid_audit", category: .storage, backend: .shell, title: "Disk: Audit SUID / SGID Binaries in Homebrew/Local",
+        toolName: "find SUID/SGID",
+        actionFlow: "Searches /usr/local and /opt/homebrew for setuid/setgid executables",
+        expectedOutcome: "Lists any elevated SUID/SGID files or confirms none present",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "find /usr/local /opt/homebrew -type f ...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "find /usr/local /opt/homebrew -type f \\( -perm -4000 -o -perm -2000 \\) -ls 2>/dev/null || true", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.tar_create", category: .storage, backend: .shell, title: "Disk: Create Compressed tar.gz Archive",
+        toolName: "tar -czf",
+        actionFlow: "Packs target folder or file into /tmp/zpx_archive.tar.gz",
+        expectedOutcome: "Creates gzip-compressed tarball and prints final size",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "tar -czf /tmp/zpx_archive.tar.gz <path>",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "tar -czf /tmp/zpx_archive.tar.gz /Users/grey/Desktop/ZeroPhoenix/README.md && ls -lh /tmp/zpx_archive.tar.gz", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.tar_list", category: .storage, backend: .shell, title: "Disk: List tar.gz Archive Contents",
+        toolName: "tar -tzf",
+        actionFlow: "Inspects contents of target .tar.gz archive without extracting",
+        expectedOutcome: "Lists archived paths",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "tar -tzf /tmp/zpx_archive.tar.gz",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "tar -tzf /tmp/zpx_archive.tar.gz | head -n 80", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.ditto_zip", category: .storage, backend: .shell, title: "Disk: Create macOS Resource-Safe Zip (ditto)",
+        toolName: "ditto -c -k",
+        actionFlow: "Creates macOS-compatible zip preserving code signatures & xattrs",
+        expectedOutcome: "Writes /tmp/zpx_export.zip",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ditto -c -k --sequesterRsrc --keepParent <src> /tmp/zpx_export.zip",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ditto -c -k --sequesterRsrc --keepParent /Users/grey/Desktop/ZeroPhoenix.app /tmp/zpx_export.zip && ls -lh /tmp/zpx_export.zip", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.dmg_attach", category: .storage, backend: .shell, title: "Disk: Mount DMG / Disk Image Read-Only",
+        toolName: "hdiutil attach",
+        actionFlow: "Runs hdiutil attach -readonly -noverify <image.dmg>",
+        expectedOutcome: "Mounts disk image read-only under /Volumes for safe inspection",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "hdiutil attach -readonly -noverify /path/to/image.dmg",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "hdiutil attach -readonly -noverify ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.dmg_info", category: .storage, backend: .shell, title: "Disk: List Mounted Disk Images (hdiutil info)",
+        toolName: "hdiutil info",
+        actionFlow: "Runs hdiutil info | head -n 80",
+        expectedOutcome: "Lists currently mounted DMG/IMG volumes and device nodes",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "hdiutil info | head -n 80",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "hdiutil info | head -n 80", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.dmg_detach", category: .storage, backend: .shell, title: "Disk: Detach Mounted Volume (hdiutil detach)",
+        toolName: "hdiutil detach",
+        actionFlow: "Runs hdiutil detach /Volumes/<name>",
+        expectedOutcome: "Cleanly ejects mounted DMG/disk image",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "hdiutil detach /Volumes/MyImage",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "hdiutil detach /Volumes/", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.mdls", category: .storage, backend: .shell, title: "Disk: Inspect Spotlight File Metadata (mdls)",
+        toolName: "mdls",
+        actionFlow: "Runs mdls on target file or app bundle",
+        expectedOutcome: "Displays UTI, creation dates, bundle ID, and download metadata",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "mdls /Users/grey/Desktop/ZeroPhoenix.app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "mdls /Users/grey/Desktop/ZeroPhoenix.app | head -n 60", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.tree", category: .storage, backend: .shell, title: "Disk: Recursive Workspace Tree (Depth 3)",
+        toolName: "find tree",
+        actionFlow: "Lists workspace files and folders up to depth 3 excluding .git",
+        expectedOutcome: "Outputs sorted directory structure",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "find . -maxdepth 3 -not -path '*/.git/*' | sort",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "find . -maxdepth 3 -not -path '*/.git/*' | sort | head -n 120", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.diff_dirs", category: .storage, backend: .shell, title: "Disk: Compare Two Directories (diff -rq)",
+        toolName: "diff -rq",
+        actionFlow: "Recursively compares two directories for missing or modified files",
+        expectedOutcome: "Lists differing files between both directory trees",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "diff -rq <dir1> <dir2>",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "diff -rq /Users/grey/Desktop/ZeroPhoenix/ZeroPhoenix.app /Users/grey/Desktop/ZeroPhoenix.app || true", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "stor.verify_export", category: .storage, backend: .shell, title: "Disk: Verify Export Zip & Desktop Bundle Integrity",
+        toolName: "shasum + codesign",
+        actionFlow: "Hashes export zip and runs codesign -vvv on /Users/grey/Desktop/ZeroPhoenix.app",
+        expectedOutcome: "Confirms SHA-256 digest and valid on-disk code signature",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "shasum -a 256 ... && codesign -vvv ...",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shasum -a 256 /Users/grey/Desktop/ZeroPhoenix/export/ZeroPhoenix-1.2-macOS-arm64.zip && codesign -vvv /Users/grey/Desktop/ZeroPhoenix.app 2>&1", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
     // 8. USB & Hardware Bus (4 tools)
     // =========================================================================
     ZpxToolSpec(
@@ -3002,6 +3462,10 @@ struct ZeroPhoenixApp: App {
                 Toggle("Internal Policy: Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
                 Divider()
                 categoryMenu(.permissions)
+                categoryMenu(.cryptoPKI)
+                categoryMenu(.perf)
+                categoryMenu(.localAI)
+                categoryMenu(.storage)
                 categoryMenu(.macos)
                 categoryMenu(.network)
                 categoryMenu(.devBin)
