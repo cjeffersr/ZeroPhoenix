@@ -11,7 +11,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		A20000010000000000000001 /* ZeroPhoenixGUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZeroPhoenixGUI.swift; sourceTree = "<group>"; };
+		A20000010000000000000001 /* ZeroPhoenixGUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ZeroPhoenixGUI.swift; path = ../ZeroPhoenixGUI.swift; sourceTree = "<group>"; };
 		A20000020000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A20000030000000000000001 /* ZeroPhoenix.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ZeroPhoenix.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -100,7 +100,7 @@
 			files = (
 			);
 			inputPaths = (
-				"$(SRCROOT)/zerophoenix.cpp",
+				"$(SRCROOT)/../zerophoenix.cpp",
 			);
 			name = "Bundle ZeroPhoenix & OmniRescue Binaries";
 			outputPaths = (
@@ -108,7 +108,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
-			shellScript = "set -euo pipefail\nDEST=\"${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}\"\nmkdir -p \"${DEST}\"\nif [[ ! -x \"${SRCROOT}/zerophoenix\" && -f \"${SRCROOT}/zerophoenix.cpp\" ]]; then\n  clang++ -std=c++23 -Wall -Wextra -Wpedantic -Werror -O2 \"${SRCROOT}/zerophoenix.cpp\" -o \"${SRCROOT}/zerophoenix\"\nfi\nif [[ -x \"${SRCROOT}/zerophoenix\" ]]; then\n  cp -f \"${SRCROOT}/zerophoenix\" \"${DEST}/zerophoenix\"\n  chmod +x \"${DEST}/zerophoenix\"\nfi\nOMNI_BIN=\"${HOME}/Desktop/Organized Desktop/Projects/OmniDiagSuite/OmniRescueCpp/omnirescue\"\nif [[ -x \"${OMNI_BIN}\" ]]; then\n  cp -f \"${OMNI_BIN}\" \"${DEST}/omnirescue\"\n  chmod +x \"${DEST}/omnirescue\"\nfi\n";
+			shellScript = "set -euo pipefail\nROOT=\"$(cd \"${SRCROOT}/..\" && pwd)\"\nDEST=\"${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}\"\nmkdir -p \"${DEST}\"\nif [[ ! -x \"${ROOT}/zerophoenix\" && -f \"${ROOT}/zerophoenix.cpp\" ]]; then\n  clang++ -std=c++23 -Wall -Wextra -Wpedantic -Werror -O2 \"${ROOT}/zerophoenix.cpp\" -o \"${ROOT}/zerophoenix\"\nfi\nif [[ -x \"${ROOT}/zerophoenix\" ]]; then\n  cp -f \"${ROOT}/zerophoenix\" \"${DEST}/zerophoenix\"\n  chmod +x \"${DEST}/zerophoenix\"\nfi\nOMNI_BIN=\"${HOME}/Desktop/Organized Desktop/Projects/OmniDiagSuite/OmniRescueCpp/omnirescue\"\nif [[ -x \"${OMNI_BIN}\" ]]; then\n  cp -f \"${OMNI_BIN}\" \"${DEST}/omnirescue\"\n  chmod +x \"${DEST}/omnirescue\"\nfi\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
