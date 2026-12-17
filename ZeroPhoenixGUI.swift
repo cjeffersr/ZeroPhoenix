@@ -9,12 +9,15 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
     case disasm = "Binary & Ghidra"
     case cdt = "Eclipse CDT / Codan"
     case ios = "Apple iOS & Activation"
+    case iosDeep = "iOS Deep Service & Lockdown"
     case factory = "Factory & Recovery"
+    case androidDeep = "Android Deep ADB & System"
     case omni = "OmniDiag & Rescue"
     case usb = "USB & Hardware Bus"
     case forensics = "Forensics & MVT"
     case macos = "macOS System & Hardware"
     case network = "Network & RF Diagnostics"
+    case devBin = "Dev, Git & Binary Toolkit"
     case vroot = "VirtualRoot & PTY"
     case system = "Audit & Telemetry"
 
@@ -28,12 +31,15 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .disasm: return "cpu"
         case .cdt: return "curlybraces.square"
         case .ios: return "iphone.gen3"
+        case .iosDeep: return "lock.iphone"
         case .factory: return "gearshape.2.fill"
+        case .androidDeep: return "cpu.fill"
         case .omni: return "wrench.and.screwdriver.fill"
         case .usb: return "cable.connector"
         case .forensics: return "magnifyingglass.circle"
         case .macos: return "desktopcomputer"
         case .network: return "network"
+        case .devBin: return "hammer.fill"
         case .vroot: return "terminal"
         case .system: return "gauge.with.dots.needle.33percent"
         }
@@ -47,12 +53,15 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .disasm: return "x86/x86-64 disassembly, syscalls, Mach-O/ELF/PE & Ghidra headless"
         case .cdt: return "C/C++ preprocessing, symbol indexing & Codan static analysis"
         case .ios: return "Live iOS activation, pairing, device info, battery, apps & plist parsers"
+        case .iosDeep: return "iOS lockdown domains (battery, disk, carrier, MDM, FairPlay), IPA install/remove & GPS"
         case .factory: return "iOS & Android factory diagnostics, recovery/EDL/bootloader reboots, backups, slots & wipes"
+        case .androidDeep: return "Deep ADB telemetry, kernel/ABI/RAM/thermal dumps, APK install, pull/push & wireless ADB"
         case .omni: return "OmniRescueCpp v4.1.0 hardware/firmware rescue, ISP, Firehose, PIT & ADB/Fastboot"
         case .usb: return "macOS/Linux USB bus enumeration, allowlist policy & tool detection"
         case .forensics: return "MVT ingestion, stalkerware/domain IOCs, DEX inspection & Android kits"
         case .macos: return "macOS hardware, USB/PCI/APFS, power, SIP/Gatekeeper, Mach-O & unrestricted shell"
         case .network: return "Interfaces, routes, open ports, DNS, ARP, Wi-Fi, ping, traceroute & TLS certs"
+        case .devBin: return "Mach-O/ELF inspection (file, lipo, xxd, objdump, otool, plutil, sqlite3) & Git workflows"
         case .vroot: return "Copy-on-write virtual overlay filesystem & brokered PTY shell execution"
         case .system: return "PropertyBroker authorization audit trail & RED latency telemetry"
         }
@@ -1270,6 +1279,386 @@ let kZpxTools: [ZpxToolSpec] = [
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "openssl s_client -connect apple.com:443 -servername apple.com </dev/null 2>/dev/null | openssl x509 -noout -subject -issuer -dates -fingerprint -sha256", defaultArg2: "", pickerMode: .none),
 
     // =========================================================================
+    // 7e. iOS Deep Service & Lockdown (12 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "iosdeep.battery_domain", category: .iosDeep, backend: .shell, title: "iOS Lockdown: Battery & GasGauge Domain",
+        toolName: "ideviceinfo -q battery",
+        actionFlow: "Queries com.apple.mobile.battery lockdown domain",
+        expectedOutcome: "Outputs current charge, external power, and GasGauge status",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinfo -q com.apple.mobile.battery",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinfo -q com.apple.mobile.battery", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.disk_usage", category: .iosDeep, backend: .shell, title: "iOS Lockdown: Disk Usage & Storage Quota",
+        toolName: "ideviceinfo -q disk_usage",
+        actionFlow: "Queries com.apple.disk_usage lockdown domain",
+        expectedOutcome: "Outputs total NAND capacity, available bytes, app & media usage",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinfo -q com.apple.disk_usage",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinfo -q com.apple.disk_usage", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.wireless", category: .iosDeep, backend: .shell, title: "iOS Lockdown: Wireless & Carrier Domain",
+        toolName: "ideviceinfo -q wireless",
+        actionFlow: "Queries com.apple.mobile.wireless_lockdown domain",
+        expectedOutcome: "Reports Wi-Fi sync, wireless pairing, and carrier lockdown keys",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinfo -q com.apple.mobile.wireless_lockdown",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinfo -q com.apple.mobile.wireless_lockdown", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.dev_mount", category: .iosDeep, backend: .shell, title: "iOS Lockdown: Developer & Debug Domain",
+        toolName: "ideviceinfo -q developer",
+        actionFlow: "Queries com.apple.mobile.developer_image_mount domain",
+        expectedOutcome: "Reports developer image mount and debug domain keys",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinfo -q com.apple.mobile.developer_image_mount",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinfo -q com.apple.mobile.developer_image_mount", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.itunes", category: .iosDeep, backend: .shell, title: "iOS Lockdown: iTunes & FairPlay Domain",
+        toolName: "ideviceinfo -q iTunes",
+        actionFlow: "Queries com.apple.mobile.iTunes lockdown domain",
+        expectedOutcome: "Outputs sync capabilities, FairPlay family, and library metadata",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinfo -q com.apple.mobile.iTunes",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinfo -q com.apple.mobile.iTunes", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.international", category: .iosDeep, backend: .shell, title: "iOS Lockdown: Locale, Keyboard & Region",
+        toolName: "ideviceinfo -q international",
+        actionFlow: "Queries com.apple.international lockdown domain",
+        expectedOutcome: "Outputs language, locale, calendar, and region configuration",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinfo -q com.apple.international",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinfo -q com.apple.international", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.accessibility", category: .iosDeep, backend: .shell, title: "iOS Lockdown: Accessibility & Display Keys",
+        toolName: "ideviceinfo -q Accessibility",
+        actionFlow: "Queries com.apple.Accessibility lockdown domain",
+        expectedOutcome: "Outputs VoiceOver, Zoom, Invert Colors, and accessibility flags",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinfo -q com.apple.Accessibility",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinfo -q com.apple.Accessibility", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.restriction", category: .iosDeep, backend: .shell, title: "iOS Lockdown: Restrictions & MDM Flags",
+        toolName: "ideviceinfo -q restriction",
+        actionFlow: "Queries com.apple.mobile.restriction lockdown domain",
+        expectedOutcome: "Reports active screen-time/MDM restriction flags on device",
+        prereqs: "Requires libimobiledevice + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinfo -q com.apple.mobile.restriction",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinfo -q com.apple.mobile.restriction", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.apps_all", category: .iosDeep, backend: .shell, title: "iOS Service: List All Apps (System + User)",
+        toolName: "ideviceinstaller -l",
+        actionFlow: "Executes ideviceinstaller -l -o list_all",
+        expectedOutcome: "Lists every system and user iOS app bundle ID and version",
+        prereqs: "Requires ideviceinstaller + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller -l -o list_all",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller -l -o list_all", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.ipa_install", category: .iosDeep, backend: .shell, title: "iOS Service: Install IPA Package",
+        toolName: "ideviceinstaller -i",
+        actionFlow: "Executes ideviceinstaller -i <path.ipa>",
+        expectedOutcome: "Installs signed IPA package onto connected iOS device",
+        prereqs: "Requires signed .ipa + ideviceinstaller",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller -i /path/to/app.ipa",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller -i ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.ipa_uninstall", category: .iosDeep, backend: .shell, title: "iOS Service: Uninstall App by Bundle ID",
+        toolName: "ideviceinstaller -U",
+        actionFlow: "Executes ideviceinstaller -U <bundle_id>",
+        expectedOutcome: "Uninstalls target app from connected iOS device",
+        prereqs: "Requires ideviceinstaller + paired iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller -U com.example.app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller -U ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "iosdeep.location", category: .iosDeep, backend: .shell, title: "iOS Service: Simulate or Reset GPS Location",
+        toolName: "idevicesetlocation",
+        actionFlow: "Executes idevicesetlocation reset (or -- <lat> <lon>)",
+        expectedOutcome: "Sets or resets simulated GPS coordinates on Developer-enabled iOS device",
+        prereqs: "Requires Developer Disk Image mounted",
+        arg1Label: "Shell Command", arg1Placeholder: "idevicesetlocation reset",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "idevicesetlocation reset", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7f. Android Deep ADB & System (16 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "adbdeep.kernel", category: .androidDeep, backend: .shell, title: "ADB: Kernel & Linux Build Version",
+        toolName: "adb uname",
+        actionFlow: "Executes adb shell uname -a && adb shell cat /proc/version",
+        expectedOutcome: "Outputs Android kernel version, compiler string, and architecture",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell uname -a",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell uname -a && adb shell cat /proc/version", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.cpu", category: .androidDeep, backend: .shell, title: "ADB: CPU Architecture & ABI List",
+        toolName: "adb cpuinfo",
+        actionFlow: "Queries ro.product.cpu.abilist and /proc/cpuinfo",
+        expectedOutcome: "Lists supported ABIs (arm64-v8a/armeabi-v7a) and SoC hardware cores",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell getprop ro.product.cpu.abilist",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell getprop ro.product.cpu.abilist && adb shell cat /proc/cpuinfo | head -n 35", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.meminfo", category: .androidDeep, backend: .shell, title: "ADB: Memory & RAM Pressure (meminfo)",
+        toolName: "adb dumpsys meminfo",
+        actionFlow: "Executes adb shell dumpsys meminfo | head -n 50",
+        expectedOutcome: "Shows top RAM consumers, free/cached memory, and zRAM stats",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell dumpsys meminfo | head -n 50",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell dumpsys meminfo | head -n 50", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.thermal", category: .androidDeep, backend: .adb, title: "ADB: Thermal Zones & Sensor Temps",
+        toolName: "adb",
+        actionFlow: "Executes adb shell dumpsys thermalservice",
+        expectedOutcome: "Outputs live SoC, battery, and skin thermal throttling status",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "shell dumpsys thermalservice",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell dumpsys thermalservice", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.connectivity", category: .androidDeep, backend: .shell, title: "ADB: Wi-Fi, VPN & Cellular Radio Dump",
+        toolName: "adb dumpsys connectivity",
+        actionFlow: "Executes adb shell dumpsys connectivity | head -n 65",
+        expectedOutcome: "Shows active network transports, DNS servers, and VPN state",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell dumpsys connectivity | head -n 65",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell dumpsys connectivity | head -n 65", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.ps", category: .androidDeep, backend: .shell, title: "ADB: Running Processes (ps -A)",
+        toolName: "adb ps -A",
+        actionFlow: "Executes adb shell ps -A | head -n 60",
+        expectedOutcome: "Lists active Android PIDs, UIDs, PPIDs, and process names",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell ps -A | head -n 60",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell ps -A | head -n 60", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.pm_all", category: .androidDeep, backend: .shell, title: "ADB: All System + User Packages & APK Paths",
+        toolName: "adb pm list packages -f",
+        actionFlow: "Executes adb shell pm list packages -f | head -n 100",
+        expectedOutcome: "Lists APK filesystem paths and package names",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell pm list packages -f | head -n 100",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell pm list packages -f | head -n 100", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.pm_disabled", category: .androidDeep, backend: .adb, title: "ADB: List Disabled Packages",
+        toolName: "adb",
+        actionFlow: "Executes adb shell pm list packages -d",
+        expectedOutcome: "Lists all currently disabled system or user packages",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "shell pm list packages -d",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell pm list packages -d", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.pkg_dump", category: .androidDeep, backend: .shell, title: "ADB: Inspect Package Permissions & Signing",
+        toolName: "adb dumpsys package",
+        actionFlow: "Executes adb shell dumpsys package <pkg> | head -n 90",
+        expectedOutcome: "Displays versionCode, APK path, granted permissions, and signing cert",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell dumpsys package com.android.settings | head -n 90",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell dumpsys package com.android.settings | head -n 90", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.install_apk", category: .androidDeep, backend: .adb, title: "ADB: Install APK (-r -d)",
+        toolName: "adb",
+        actionFlow: "Executes adb install -r -d <path.apk>",
+        expectedOutcome: "Installs or downgrades APK onto connected Android device",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments (install -r -d /path/to/app.apk)", arg1Placeholder: "install -r -d /path/to/app.apk",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "install -r -d ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.pull", category: .androidDeep, backend: .adb, title: "ADB: Pull File From Device",
+        toolName: "adb",
+        actionFlow: "Executes adb pull <remote_path> <local_path>",
+        expectedOutcome: "Copies file or directory from Android device to Mac",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments (pull /sdcard/file /tmp/)", arg1Placeholder: "pull /sdcard/Download /tmp/",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "pull /sdcard/ /tmp/", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.push", category: .androidDeep, backend: .adb, title: "ADB: Push File To Device",
+        toolName: "adb",
+        actionFlow: "Executes adb push <local_path> <remote_path>",
+        expectedOutcome: "Copies file from Mac onto connected Android device",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments (push /local/file /sdcard/)", arg1Placeholder: "push /tmp/test.txt /sdcard/Download/",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "push ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.forward", category: .androidDeep, backend: .adb, title: "ADB: Port Forward (Local → Device)",
+        toolName: "adb",
+        actionFlow: "Executes adb forward tcp:8080 tcp:8080",
+        expectedOutcome: "Tunnels local Mac TCP port over USB to Android device port",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "forward tcp:8080 tcp:8080",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "forward tcp:8080 tcp:8080", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.forward_list", category: .androidDeep, backend: .adb, title: "ADB: List Active Port Forwards",
+        toolName: "adb",
+        actionFlow: "Executes adb forward --list",
+        expectedOutcome: "Lists all active USB TCP/Unix socket forwards",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments", arg1Placeholder: "forward --list",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "forward --list", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.tcpip", category: .androidDeep, backend: .adb, title: "ADB: Enable Wireless ADB (TCP 5555)",
+        toolName: "adb",
+        actionFlow: "Executes adb tcpip 5555",
+        expectedOutcome: "Switches adbd on USB-connected Android device to listen on TCP port 5555",
+        prereqs: "Requires initial USB connection",
+        arg1Label: "ADB Arguments", arg1Placeholder: "tcpip 5555",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "tcpip 5555", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "adbdeep.connect", category: .androidDeep, backend: .adb, title: "ADB: Connect Wireless ADB Host",
+        toolName: "adb",
+        actionFlow: "Executes adb connect <ip:port>",
+        expectedOutcome: "Connects to Android device over Wi-Fi/LAN ADB",
+        prereqs: "Device must have Wireless Debugging or tcpip 5555 enabled",
+        arg1Label: "ADB Arguments (connect <ip:port>)", arg1Placeholder: "connect 192.168.1.50:5555",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "connect 192.168.1.50:5555", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
+    // 7g. Dev, Git & Binary Toolkit (18 actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "devbin.file", category: .devBin, backend: .shell, title: "Bin: File Magic & Architecture (file)",
+        toolName: "file",
+        actionFlow: "Runs file <path> to identify magic bytes, binary format, and arch",
+        expectedOutcome: "Outputs exact MIME/container type and Mach-O/ELF/PE architecture",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "file /Users/grey/Desktop/ZeroPhoenix/zerophoenix",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "file /Users/grey/Desktop/ZeroPhoenix/zerophoenix", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.lipo", category: .devBin, backend: .shell, title: "Bin: Mach-O Architectures (lipo -info)",
+        toolName: "lipo -info",
+        actionFlow: "Runs lipo -info <binary>",
+        expectedOutcome: "Reports thin vs. universal Mach-O slices (arm64 / x86_64)",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "lipo -info /Users/grey/Desktop/ZeroPhoenix/zerophoenix",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "lipo -info /Users/grey/Desktop/ZeroPhoenix/zerophoenix", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.xxd", category: .devBin, backend: .shell, title: "Bin: Hex Dump First 512 Bytes (xxd)",
+        toolName: "xxd",
+        actionFlow: "Runs xxd -l 512 <file>",
+        expectedOutcome: "Displays offset, hex bytes, and ASCII header preview",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "xxd -l 512 /Users/grey/Desktop/ZeroPhoenix/zerophoenix",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "xxd -l 512 /Users/grey/Desktop/ZeroPhoenix/zerophoenix", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.objdump", category: .devBin, backend: .shell, title: "Bin: Disassemble Executable (objdump -d)",
+        toolName: "objdump -d",
+        actionFlow: "Runs objdump -d <binary> | head -n 120",
+        expectedOutcome: "Outputs native ARM64/x86_64 disassembly of executable text section",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "objdump -d /opt/homebrew/bin/ideviceactivation | head -n 120",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "objdump -d /opt/homebrew/bin/ideviceactivation | head -n 120", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.otool_load", category: .devBin, backend: .shell, title: "Bin: Mach-O Load Commands (otool -l)",
+        toolName: "otool -l",
+        actionFlow: "Runs otool -l <binary> | head -n 120",
+        expectedOutcome: "Dumps Mach-O segments, rpaths, LC_CODE_SIGNATURE, and min OS version",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "otool -l /Users/grey/Desktop/ZeroPhoenix/zerophoenix | head -n 120",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "otool -l /Users/grey/Desktop/ZeroPhoenix/zerophoenix | head -n 120", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.hashes", category: .devBin, backend: .shell, title: "Bin: SHA-256 & MD5 File Checksums",
+        toolName: "shasum / md5",
+        actionFlow: "Computes SHA-256 and MD5 digests for target file",
+        expectedOutcome: "Outputs verified SHA-256 and MD5 hashes",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "shasum -a 256 <file> && md5 <file>",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shasum -a 256 /Users/grey/Desktop/ZeroPhoenix/zerophoenix && md5 /Users/grey/Desktop/ZeroPhoenix/zerophoenix", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.unzip", category: .devBin, backend: .shell, title: "Bin: Inspect ZIP / IPA / APK Archive",
+        toolName: "unzip -l",
+        actionFlow: "Runs unzip -l <archive> | head -n 100",
+        expectedOutcome: "Lists compressed files, sizes, and paths without extracting",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "unzip -l /path/to/app.ipa | head -n 100",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "unzip -l /Users/grey/Desktop/ZeroPhoenix/export/ZeroPhoenix-1.2-macOS-arm64.zip | head -n 80", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.plutil", category: .devBin, backend: .shell, title: "Bin: Decode Binary/XML Plist (plutil)",
+        toolName: "plutil -p",
+        actionFlow: "Runs plutil -p <file.plist>",
+        expectedOutcome: "Pretty-prints binary or XML Apple property list contents",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "plutil -p /Users/grey/Desktop/ZeroPhoenix.app/Contents/Info.plist",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "plutil -p /Users/grey/Desktop/ZeroPhoenix.app/Contents/Info.plist", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.sqlite_schema", category: .devBin, backend: .shell, title: "Bin: SQLite Database Schema Dump",
+        toolName: "sqlite3 .schema",
+        actionFlow: "Runs sqlite3 <db_path> '.schema'",
+        expectedOutcome: "Dumps table/index SQL definitions from iOS/Android/macOS SQLite DBs",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "sqlite3 /path/to/file.db '.schema'",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "sqlite3 /path/to/file.db '.schema'", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.sqlite_tables", category: .devBin, backend: .shell, title: "Bin: SQLite List Tables",
+        toolName: "sqlite3 .tables",
+        actionFlow: "Runs sqlite3 <db_path> '.tables'",
+        expectedOutcome: "Lists all table names inside target SQLite database",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "sqlite3 /path/to/file.db '.tables'",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "sqlite3 /path/to/file.db '.tables'", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.git_status", category: .devBin, backend: .shell, title: "Git: Repository Status & Branches",
+        toolName: "git status",
+        actionFlow: "Runs git status -sb && git branch -a in Workspace",
+        expectedOutcome: "Shows modified/untracked files, current branch, and tracking state",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "git status -sb && git branch -a",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "git status -sb && git branch -a", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.git_log", category: .devBin, backend: .shell, title: "Git: Commit Graph (Last 25)",
+        toolName: "git log",
+        actionFlow: "Runs git log --oneline --graph --decorate -n 25",
+        expectedOutcome: "Displays compact branch/commit history graph",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "git log --oneline --graph --decorate -n 25",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "git log --oneline --graph --decorate -n 25", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.git_diff", category: .devBin, backend: .shell, title: "Git: Working Tree Diff Stat",
+        toolName: "git diff --stat",
+        actionFlow: "Runs git diff --stat",
+        expectedOutcome: "Summarizes changed files and line insertions/deletions",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "git diff --stat",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "git diff --stat", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.git_remotes", category: .devBin, backend: .shell, title: "Git: Remotes & URLs",
+        toolName: "git remote -v",
+        actionFlow: "Runs git remote -v",
+        expectedOutcome: "Lists fetch and push URLs for all configured Git remotes",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "git remote -v",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "git remote -v", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.git_push", category: .devBin, backend: .shell, title: "Git: Push Current Branch",
+        toolName: "git push",
+        actionFlow: "Runs git push in Workspace",
+        expectedOutcome: "Pushes local commits to configured remote origin",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "git push",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "git push", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.toolchains", category: .devBin, backend: .shell, title: "Dev: Active Compilers & SDK Versions",
+        toolName: "clang++ / swiftc / python3",
+        actionFlow: "Queries versions of clang++, swiftc, python3, and git",
+        expectedOutcome: "Confirms installed compiler and runtime versions",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "clang++ --version; swiftc --version",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "clang++ --version | head -n 2; swiftc --version | head -n 2; python3 --version; git --version", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.env", category: .devBin, backend: .shell, title: "Dev: Environment Variables Snapshot",
+        toolName: "env",
+        actionFlow: "Runs env | sort",
+        expectedOutcome: "Lists all active environment variables passed to ZeroPhoenix children",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "env | sort",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "env | sort", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "devbin.du", category: .devBin, backend: .shell, title: "Dev: Disk Space by Workspace Folder",
+        toolName: "du -sh",
+        actionFlow: "Runs du -sh * | sort -hr | head -n 25",
+        expectedOutcome: "Ranks workspace files and subdirectories by disk size",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "du -sh * | sort -hr | head -n 25",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "du -sh * 2>/dev/null | sort -hr | head -n 25", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
     // 8. USB & Hardware Bus (4 tools)
     // =========================================================================
     ZpxToolSpec(
@@ -2370,8 +2759,10 @@ struct ZeroPhoenixApp: App {
 
             CommandMenu("OmniDiag & Devices") {
                 categoryMenu(.factory)
-                categoryMenu(.omni)
                 categoryMenu(.ios)
+                categoryMenu(.iosDeep)
+                categoryMenu(.androidDeep)
+                categoryMenu(.omni)
                 categoryMenu(.usb)
                 categoryMenu(.forensics)
             }
@@ -2381,6 +2772,7 @@ struct ZeroPhoenixApp: App {
                 Divider()
                 categoryMenu(.macos)
                 categoryMenu(.network)
+                categoryMenu(.devBin)
                 categoryMenu(.vroot)
                 categoryMenu(.system)
                 Divider()
