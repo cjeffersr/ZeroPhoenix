@@ -18,6 +18,7 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
     case macos = "macOS System & Hardware"
     case network = "Network & RF Diagnostics"
     case devBin = "Dev, Git & Binary Toolkit"
+    case permissions = "Permissions & Entitlements"
     case vroot = "VirtualRoot & PTY"
     case system = "Audit & Telemetry"
 
@@ -40,6 +41,7 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .macos: return "desktopcomputer"
         case .network: return "network"
         case .devBin: return "hammer.fill"
+        case .permissions: return "hand.raised.fill"
         case .vroot: return "terminal"
         case .system: return "gauge.with.dots.needle.33percent"
         }
@@ -62,6 +64,7 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .macos: return "macOS hardware, USB/PCI/APFS, power, SIP/Gatekeeper, Mach-O & unrestricted shell"
         case .network: return "Interfaces, routes, open ports, DNS, ARP, Wi-Fi, ping, traceroute & TLS certs"
         case .devBin: return "Mach-O/ELF inspection (file, lipo, xxd, objdump, otool, plutil, sqlite3) & Git workflows"
+        case .permissions: return "macOS TCC privacy panes, quarantine/codesign, POSIX/ACLs, iOS trust & Android pm/appops"
         case .vroot: return "Copy-on-write virtual overlay filesystem & brokered PTY shell execution"
         case .system: return "PropertyBroker authorization audit trail & RED latency telemetry"
         }
@@ -1659,6 +1662,234 @@ let kZpxTools: [ZpxToolSpec] = [
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "du -sh * 2>/dev/null | sort -hr | head -n 25", defaultArg2: "", pickerMode: .none),
 
     // =========================================================================
+    // 7h. Permissions & Entitlements (28 macOS + iOS + Android actions)
+    // =========================================================================
+    ZpxToolSpec(
+        id: "perm.full_audit", category: .permissions, backend: .shell, title: "Perm: Full ZeroPhoenix & Device Trust Audit",
+        toolName: "permission_helper --check",
+        actionFlow: "Runs permission_helper.sh --check across apps, toolchains, usbmuxd, iOS & ADB",
+        expectedOutcome: "Reports signature/quarantine status, binary paths, iOS trust & ADB readiness",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --check",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --check", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.fix_quarantine", category: .permissions, backend: .shell, title: "Perm: Clear Quarantine & Re-Sign Desktop Apps",
+        toolName: "permission_helper --fix-quarantine",
+        actionFlow: "Removes com.apple.quarantine and re-applies ad-hoc codesign to Desktop bundles",
+        expectedOutcome: "Clears Gatekeeper quarantine xattrs and refreshes bundle signatures",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --fix-quarantine",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --fix-quarantine", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.open_pm_app", category: .permissions, backend: .shell, title: "Perm: Launch PermissionManager.app",
+        toolName: "open PermissionManager.app",
+        actionFlow: "Opens /Users/grey/Desktop/PermissionManager.app",
+        expectedOutcome: "Launches standalone PermissionManager desktop app",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "open /Users/grey/Desktop/PermissionManager.app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "open /Users/grey/Desktop/PermissionManager.app", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.privacy_fda", category: .permissions, backend: .shell, title: "Perm: Open macOS Full Disk Access Settings",
+        toolName: "open Privacy_AllFiles",
+        actionFlow: "Opens System Settings → Privacy & Security → Full Disk Access",
+        expectedOutcome: "Lets you grant Full Disk Access to ZeroPhoenix, Terminal, or iTerm2",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy fda",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy fda", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.privacy_files", category: .permissions, backend: .shell, title: "Perm: Open macOS Files & Folders Settings",
+        toolName: "open Privacy_FilesAndFolders",
+        actionFlow: "Opens System Settings → Privacy & Security → Files & Folders",
+        expectedOutcome: "Lets you approve Desktop/Documents/Downloads/Removable Volumes access",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy files",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy files", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.privacy_automation", category: .permissions, backend: .shell, title: "Perm: Open macOS Automation Settings",
+        toolName: "open Privacy_Automation",
+        actionFlow: "Opens System Settings → Privacy & Security → Automation",
+        expectedOutcome: "Lets you allow ZeroPhoenix to dispatch commands to iTerm2 and Terminal",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy automation",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy automation", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.privacy_devtools", category: .permissions, backend: .shell, title: "Perm: Open macOS Developer Tools Settings",
+        toolName: "open Privacy_DevTools",
+        actionFlow: "Opens System Settings → Privacy & Security → Developer Tools",
+        expectedOutcome: "Lets you allow local unsigned/ad-hoc development binaries to run smoothly",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy devtools",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy devtools", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.privacy_all", category: .permissions, backend: .shell, title: "Perm: Open macOS Privacy & Security Overview",
+        toolName: "open Privacy",
+        actionFlow: "Opens System Settings → Privacy & Security",
+        expectedOutcome: "Opens top-level macOS Privacy & Security settings pane",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy all",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --open-privacy all", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.tcc_reset", category: .permissions, backend: .shell, title: "Perm: Reset ZeroPhoenix TCC Prompts (tccutil)",
+        toolName: "tccutil reset",
+        actionFlow: "Runs tccutil reset All com.zerophoenix.gui",
+        expectedOutcome: "Resets cached macOS TCC denials so ZeroPhoenix re-prompts cleanly",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "tccutil reset All com.zerophoenix.gui",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "tccutil reset All com.zerophoenix.gui", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.entitlements", category: .permissions, backend: .shell, title: "Perm: Inspect App Entitlements & CodeSign",
+        toolName: "codesign --entitlements",
+        actionFlow: "Runs codesign -dvv --entitlements :- <app_path>",
+        expectedOutcome: "Shows code signing authority, flags, and embedded entitlements plist",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "codesign -dvv --entitlements :- /Users/grey/Desktop/ZeroPhoenix.app 2>&1",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "codesign -dvv --entitlements :- /Users/grey/Desktop/ZeroPhoenix.app 2>&1", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.posix_acl", category: .permissions, backend: .shell, title: "Perm: Inspect POSIX Mode, ACLs & Flags (ls -leO)",
+        toolName: "ls -laeO",
+        actionFlow: "Runs ls -laeO <path> to display POSIX permissions, BSD flags, and ACLs",
+        expectedOutcome: "Lists owner, group, uchg/schg flags, and ACL entries",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "ls -laeO /Users/grey/Desktop/ZeroPhoenix",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ls -laeO /Users/grey/Desktop/ZeroPhoenix", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.xattr_list", category: .permissions, backend: .shell, title: "Perm: Inspect Extended Attributes (xattr -lr)",
+        toolName: "xattr -lr",
+        actionFlow: "Runs xattr -lr <path> to inspect quarantine, provenance, and metadata xattrs",
+        expectedOutcome: "Lists all extended attributes attached to file or app bundle",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "xattr -lr /Users/grey/Desktop/ZeroPhoenix.app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "xattr -lr /Users/grey/Desktop/ZeroPhoenix.app", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.chmod_x", category: .permissions, backend: .shell, title: "Perm: Make Script/Binary Executable (chmod +x)",
+        toolName: "chmod +x",
+        actionFlow: "Runs chmod +x <path>",
+        expectedOutcome: "Sets executable bit on target script or binary",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "chmod +x /path/to/script.sh",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "chmod +x /Users/grey/Desktop/ZeroPhoenix/permission_helper.sh", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.chmod_rw", category: .permissions, backend: .shell, title: "Perm: Grant Recursive User Read/Write (chmod -R u+rwX)",
+        toolName: "chmod -R u+rwX",
+        actionFlow: "Runs chmod -R u+rwX <dir>",
+        expectedOutcome: "Ensures current user has full read/write/traverse permissions on folder",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "chmod -R u+rwX /Users/grey/Desktop/ZeroPhoenix",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "chmod -R u+rwX /Users/grey/Desktop/ZeroPhoenix", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.xattr_clear", category: .permissions, backend: .shell, title: "Perm: Remove Quarantine Xattr on Path",
+        toolName: "xattr -dr quarantine",
+        actionFlow: "Runs xattr -dr com.apple.quarantine <path>",
+        expectedOutcome: "Removes macOS download quarantine attribute from target file or app",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "xattr -dr com.apple.quarantine /path/to/app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "xattr -dr com.apple.quarantine /Users/grey/Desktop/ZeroPhoenix.app", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.whoami_groups", category: .permissions, backend: .shell, title: "Perm: Current User UID, GID & Group Memberships",
+        toolName: "id / groups",
+        actionFlow: "Runs id and lists all macOS groups for the current user",
+        expectedOutcome: "Shows UID, GID, admin/staff/wheel/_developer group membership",
+        prereqs: nil,
+        arg1Label: "Shell Command", arg1Placeholder: "id && id -Gn",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "id && echo 'Groups:' && id -Gn", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.ios_trust", category: .permissions, backend: .shell, title: "iOS Perm: Pair & Trust Connected Device",
+        toolName: "permission_helper --trust-ios",
+        actionFlow: "Validates or triggers Trust This Computer pairing via idevicepair",
+        expectedOutcome: "Establishes trusted lockdown pairing between Mac and iOS device",
+        prereqs: "Unlock iOS device and tap Trust when prompted",
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --trust-ios",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --trust-ios", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.ios_validate", category: .permissions, backend: .shell, title: "iOS Perm: Validate Lockdown Pairing",
+        toolName: "idevicepair validate",
+        actionFlow: "Runs idevicepair validate",
+        expectedOutcome: "Confirms existing lockdown pairing certificate is valid",
+        prereqs: "Requires libimobiledevice + USB iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "idevicepair validate",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "idevicepair validate", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.ios_unpair", category: .permissions, backend: .shell, title: "iOS Perm: Unpair / Revoke Host Trust",
+        toolName: "idevicepair unpair",
+        actionFlow: "Runs idevicepair unpair",
+        expectedOutcome: "Revokes lockdown trust record for connected iOS device",
+        prereqs: "Requires libimobiledevice + USB iOS device",
+        arg1Label: "Shell Command", arg1Placeholder: "idevicepair unpair",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "idevicepair unpair", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.ios_hostid", category: .permissions, backend: .shell, title: "iOS Perm: Show Host Pairing Record ID",
+        toolName: "idevicepair hostid",
+        actionFlow: "Runs idevicepair hostid",
+        expectedOutcome: "Prints the Mac HostID UUID used in iOS lockdown pairing records",
+        prereqs: "Requires libimobiledevice",
+        arg1Label: "Shell Command", arg1Placeholder: "idevicepair hostid",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "idevicepair hostid", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.android_trust", category: .permissions, backend: .shell, title: "Android Perm: Start ADB & Check USB Trust",
+        toolName: "permission_helper --trust-android",
+        actionFlow: "Starts ADB daemon and lists attached devices with authorization status",
+        expectedOutcome: "Shows authorized vs. unauthorized Android devices",
+        prereqs: "Enable USB Debugging on Android device",
+        arg1Label: "Shell Command", arg1Placeholder: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --trust-android",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "/Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --trust-android", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.android_grant", category: .permissions, backend: .adb, title: "Android Perm: Grant Runtime Permission (pm grant)",
+        toolName: "adb",
+        actionFlow: "Executes adb shell pm grant <pkg> <android.permission.*>",
+        expectedOutcome: "Grants specified runtime permission to target Android package",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments (shell pm grant <pkg> <perm>)", arg1Placeholder: "shell pm grant com.example.app android.permission.CAMERA",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell pm grant ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.android_revoke", category: .permissions, backend: .adb, title: "Android Perm: Revoke Runtime Permission (pm revoke)",
+        toolName: "adb",
+        actionFlow: "Executes adb shell pm revoke <pkg> <android.permission.*>",
+        expectedOutcome: "Revokes specified runtime permission from target Android package",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments (shell pm revoke <pkg> <perm>)", arg1Placeholder: "shell pm revoke com.example.app android.permission.READ_CONTACTS",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell pm revoke ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.android_list_perms", category: .permissions, backend: .shell, title: "Android Perm: List Declared Dangerous Permissions",
+        toolName: "adb pm list permissions",
+        actionFlow: "Executes adb shell pm list permissions -g -d | head -n 100",
+        expectedOutcome: "Lists grouped dangerous Android permissions on connected device",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell pm list permissions -g -d | head -n 100",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell pm list permissions -g -d | head -n 100", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.android_appops_get", category: .permissions, backend: .adb, title: "Android Perm: Dump AppOps for Package",
+        toolName: "adb",
+        actionFlow: "Executes adb shell appops get <pkg>",
+        expectedOutcome: "Lists fine-grained Android AppOps rules (allow/ignore/deny) for package",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments (shell appops get <pkg>)", arg1Placeholder: "shell appops get com.android.settings",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell appops get com.android.settings", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.android_appops_set", category: .permissions, backend: .adb, title: "Android Perm: Set AppOps Mode (allow/ignore/deny)",
+        toolName: "adb",
+        actionFlow: "Executes adb shell appops set <pkg> <op> <allow|ignore|deny>",
+        expectedOutcome: "Updates specific AppOps permission policy for target Android package",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments (shell appops set <pkg> <op> allow)", arg1Placeholder: "shell appops set com.example.app SYSTEM_ALERT_WINDOW allow",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell appops set ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.android_appops_reset", category: .permissions, backend: .adb, title: "Android Perm: Reset Package AppOps to Default",
+        toolName: "adb",
+        actionFlow: "Executes adb shell appops reset <pkg>",
+        expectedOutcome: "Restores default AppOps permission state for target Android package",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "ADB Arguments (shell appops reset <pkg>)", arg1Placeholder: "shell appops reset com.example.app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell appops reset ", defaultArg2: "", pickerMode: .none),
+    ZpxToolSpec(
+        id: "perm.android_admins", category: .permissions, backend: .shell, title: "Android Perm: Device Admins & Accessibility Services",
+        toolName: "adb device_policy",
+        actionFlow: "Queries dumpsys device_policy and enabled_accessibility_services",
+        expectedOutcome: "Identifies active MDM/Device Admin apps and accessibility listeners",
+        prereqs: "Requires USB debugging enabled",
+        arg1Label: "Shell Command", arg1Placeholder: "adb shell dumpsys device_policy",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb shell dumpsys device_policy | head -n 45 && echo '--- ACCESSIBILITY ---' && adb shell settings get secure enabled_accessibility_services", defaultArg2: "", pickerMode: .none),
+
+    // =========================================================================
     // 8. USB & Hardware Bus (4 tools)
     // =========================================================================
     ZpxToolSpec(
@@ -2770,6 +3001,7 @@ struct ZeroPhoenixApp: App {
             CommandMenu("VRoot & System") {
                 Toggle("Internal Policy: Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
                 Divider()
+                categoryMenu(.permissions)
                 categoryMenu(.macos)
                 categoryMenu(.network)
                 categoryMenu(.devBin)
