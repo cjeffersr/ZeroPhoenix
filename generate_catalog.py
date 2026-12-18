@@ -379,7 +379,7 @@ XCODE_SWIFT_CMDS = [
     ("xc_rebuild_zpx_cpp", "Rebuild ZeroPhoenix C++23 Engine", "cd /Users/grey/Desktop/ZeroPhoenix && clang++ -std=c++23 -Wall -Wextra -Wpedantic -Werror -O2 zerophoenix.cpp -o zerophoenix && codesign --force --sign - zerophoenix && echo 'BUILT OK'", "Recompiles and signs zerophoenix C++23 binary."),
     ("xc_rebuild_zpx_gui", "Rebuild & Install ZeroPhoenix.app", "bash /Users/grey/Desktop/ZeroPhoenix/build_gui_macos.sh", "Recompiles SwiftUI app, bundles binaries, signs, and installs to Desktop."),
     ("xc_zip_zpx_release", "Package ZeroPhoenix macOS Zip", "ditto -c -k --sequesterRsrc --keepParent /Users/grey/Desktop/ZeroPhoenix.app /Users/grey/Desktop/ZeroPhoenix/export/ZeroPhoenix-1.2-macOS-arm64.zip && ls -lh /Users/grey/Desktop/ZeroPhoenix/export/ZeroPhoenix-1.2-macOS-arm64.zip", "Creates fresh macOS distribution zip archive."),
-    ("xc_omni_ver", "Verify Bundled OmniRescue Binary", "/Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/omnirescue --version || /Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/omnirescue --help | head -n 30", "Checks bundled OmniRescueCpp v4.1.0 binary."),
+    ("xc_omni_ver", "Verify Bundled OmniRescue Binary", "/Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/omnirescue status && /Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/omnirescue verify", "Checks bundled OmniRescueCpp v4.1.0 binary."),
 ]
 for slug, title, cmd, out in XCODE_SWIFT_CMDS:
     add("Xcode, Swift & Mach-O", slug, title, cmd, out)
@@ -1301,7 +1301,7 @@ combos = [
         "steps": [
             {"title": "SIP, Gatekeeper & FileVault", "command": "csrutil status; spctl --status; fdesetup status"},
             {"title": "Application Firewall", "command": "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate --getstealthmode"},
-            {"title": "User & Global LaunchAgents", "command": "ls -la ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons 2>/dev/null"},
+            {"title": "User & Global LaunchAgents", "command": "for d in ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons; do [[ -d \"$d\" ]] && echo \"=== $d ===\" && ls -la \"$d\"; done"},
             {"title": "Code Signing Identities", "command": "security find-identity -v -p codesigning"},
             {"title": "Listening Sockets", "command": "lsof -nP -iTCP -sTCP:LISTEN"},
         ],
@@ -1393,7 +1393,7 @@ combos = [
         "steps": [
             {"title": "Active Sessions & Users", "command": "who && last -n 8"},
             {"title": "Listening Ports & Established", "command": "lsof -nP -iTCP -sTCP:LISTEN && echo '--- ESTABLISHED ---' && lsof -nP -iTCP -sTCP:ESTABLISHED | head -n 25"},
-            {"title": "Persistence Locations", "command": "ls -la ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons 2>/dev/null"},
+            {"title": "Persistence Locations", "command": "for d in ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons; do [[ -d \"$d\" ]] && echo \"=== $d ===\" && ls -la \"$d\"; done"},
             {"title": "Hosts & Recent Crashes", "command": "cat /etc/hosts && echo '--- CRASHES ---' && ls -lt ~/Library/Logs/DiagnosticReports | head -n 12"},
             {"title": "Recent Unified Log Errors (3m)", "command": "log show --last 3m --predicate 'messageType == error' --style compact | tail -n 35"},
         ],
@@ -1419,7 +1419,7 @@ combos = [
         "steps": [
             {"title": "CoreAudio Devices", "command": "system_profiler SPAudioDataType"},
             {"title": "Cameras & Volume", "command": "system_profiler SPCameraDataType && osascript -e 'get volume settings'"},
-            {"title": "Displays & Spotlight", "command": "system_profiler SPDisplaysDataType | grep -E 'Resolution|UI Looks like|Main Display' && mdutil -s /"},
+            {"title": "Displays & Spotlight", "command": "(system_profiler SPDisplaysDataType | grep -E 'Resolution|UI Looks like|Main Display' || true) && mdutil -s /"},
         ],
     },
     {

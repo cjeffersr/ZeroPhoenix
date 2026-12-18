@@ -357,7 +357,7 @@
       },
       {
         "title": "User & Global LaunchAgents",
-        "command": "ls -la ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons 2>/dev/null"
+        "command": "for d in ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons; do [[ -d \"$d\" ]] && echo \"=== $d ===\" && ls -la \"$d\"; done"
       },
       {
         "title": "Code Signing Identities",
@@ -536,7 +536,7 @@
       },
       {
         "title": "Persistence Locations",
-        "command": "ls -la ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons 2>/dev/null"
+        "command": "for d in ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons; do [[ -d \"$d\" ]] && echo \"=== $d ===\" && ls -la \"$d\"; done"
       },
       {
         "title": "Hosts & Recent Crashes",
@@ -586,7 +586,7 @@
       },
       {
         "title": "Displays & Spotlight",
-        "command": "system_profiler SPDisplaysDataType | grep -E 'Resolution|UI Looks like|Main Display' && mdutil -s /"
+        "command": "(system_profiler SPDisplaysDataType | grep -E 'Resolution|UI Looks like|Main Display' || true) && mdutil -s /"
       }
     ]
   },

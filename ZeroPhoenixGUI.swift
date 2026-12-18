@@ -3201,6 +3201,7 @@ final class ZeroPhoenixRunner: ObservableObject {
             p.standardOutput = pipe
             p.standardError = pipe
             var out = "Ready"
+            defer { try? pipe.fileHandleForReading.close() }
             if (try? p.run()) != nil {
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 p.waitUntilExit()
@@ -3282,16 +3283,36 @@ final class ZeroPhoenixRunner: ObservableObject {
                 let outPipe = Pipe()
                 proc.standardOutput = outPipe
                 proc.standardError = outPipe
+                let stepBuf = OutputStreamBuffer()
+                let stepHandle = outPipe.fileHandleForReading
+                let stepHeader = accumulated + "\n═══ [STEP \(idx + 1)/\(combo.steps.count)] \(step.title) (running…) ═══\n"
+                stepHandle.readabilityHandler = { handle in
+                    let chunk = handle.availableData
+                    if chunk.isEmpty {
+                        handle.readabilityHandler = nil
+                        return
+                    }
+                    if let snap = stepBuf.appendAndMaybeSnapshot(chunk) {
+                        DispatchQueue.main.async {
+                            self.outputText = stepHeader + snap
+                        }
+                    }
+                }
                 var stepOut = ""
                 var code: Int32 = 0
                 do {
                     control.setActive(proc)
                     try proc.run()
-                    let o = outPipe.fileHandleForReading.readDataToEndOfFile()
                     proc.waitUntilExit()
+                    stepHandle.readabilityHandler = nil
+                    let tail = stepHandle.readDataToEndOfFile()
+                    try? stepHandle.close()
+                    let fullStepData = stepBuf.finalize(tail: tail)
                     code = proc.terminationStatus
-                    stepOut = String(data: o, encoding: .utf8) ?? ""
+                    stepOut = String(data: fullStepData, encoding: .utf8) ?? String(decoding: fullStepData, as: UTF8.self)
                 } catch {
+                    stepHandle.readabilityHandler = nil
+                    try? stepHandle.close()
                     code = -1
                     stepOut = "Error: \(error.localizedDescription)"
                 }
@@ -3528,7 +3549,11 @@ final class ZeroPhoenixRunner: ObservableObject {
 
     func buildShellCommandForCurrentTool() -> String {
         let cdPrefix = "cd \(shellQuote(workspaceDir)) && "
-        let envPrefix = "PATH=\"\(platformToolsDir):/opt/homebrew/bin:/usr/local/bin:$PATH\" "
+        var pathParts: [String] = []
+        if let resPath = Bundle.main.resourcePath { pathParts.append(resPath) }
+        if let binDir = Bundle.main.executableURL?.deletingLastPathComponent().path { pathParts.append(binDir) }
+        pathParts.append(contentsOf: ["/Users/grey/Desktop/ZeroPhoenix/.venv/bin", platformToolsDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"])
+        let envPrefix = "PATH=\"\(pathParts.joined(separator: ":")):$PATH\" "
         switch selectedTool.backend {
         case .zerophoenix:
             var parts = [shellQuote(binaryPath)]
@@ -3586,37 +3611,43 @@ final class ZeroPhoenixRunner: ObservableObject {
 
     func runInITerm2(commandOverride: String? = nil) {
         let cmd = commandOverride ?? buildShellCommandForCurrentTool()
-        let escapedCmd = cmd.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let script: String
         if hasITerm2 {
             script = """
-            tell application "iTerm"
-                activate
-                if (count of windows) = 0 then
-                    create window with default profile
-                else
-                    tell current window to create tab with default profile
-                end if
-                tell current session of current window
-                    write text "\(escapedCmd)"
+            on run argv
+                set cmdText to item 1 of argv
+                tell application "iTerm"
+                    activate
+                    if (count of windows) = 0 then
+                        create window with default profile
+                    else
+                        tell current window to create tab with default profile
+                    end if
+                    tell current session of current window
+                        write text cmdText
+                    end tell
                 end tell
-            end tell
+            end run
             """
         } else {
             script = """
-            tell application "Terminal"
-                activate
-                do script "\(escapedCmd)"
-            end tell
+            on run argv
+                set cmdText to item 1 of argv
+                tell application "Terminal"
+                    activate
+                    do script cmdText
+                end tell
+            end run
             """
         }
 
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        proc.arguments = ["-e", script]
+        proc.arguments = ["-e", script, "--", cmd]
         let outPipe = Pipe()
         proc.standardOutput = outPipe
         proc.standardError = outPipe
+        defer { try? outPipe.fileHandleForReading.close() }
         do {
             try proc.run()
             let errData = outPipe.fileHandleForReading.readDataToEndOfFile()
@@ -3761,6 +3792,7 @@ final class ZeroPhoenixRunner: ObservableObject {
                 process.waitUntilExit()
                 readHandle.readabilityHandler = nil
                 let tail = readHandle.readDataToEndOfFile()
+                try? readHandle.close()
                 let finalData = streamBuf.finalize(tail: tail)
                 let wasCancelled = control.clearIfMatches(process)
 
@@ -3780,6 +3812,7 @@ final class ZeroPhoenixRunner: ObservableObject {
                 }
             } catch {
                 readHandle.readabilityHandler = nil
+                try? readHandle.close()
                 _ = control.clearIfMatches(process)
                 await MainActor.run {
                     self.outputText = "Failed to launch process: \(error.localizedDescription)"
