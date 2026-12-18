@@ -3242,7 +3242,7 @@ final class ZeroPhoenixRunner: ObservableObject {
                 break
             }
         }
-        prefixes.append(contentsOf: [ptDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"])
+        prefixes.append(contentsOf: ["/Users/grey/Desktop/ZeroPhoenix/.venv/bin", ptDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"])
         let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = prefixes.joined(separator: ":") + ":" + currentPath
         env["ZPX_UNRESTRICTED"] = unres ? "1" : "0"
