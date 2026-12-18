@@ -3334,6 +3334,16 @@ final class ZeroPhoenixRunner: ObservableObject {
         }
     }
 
+    func browseArg2(directories: Bool) {
+        let p = NSOpenPanel()
+        p.canChooseFiles = !directories
+        p.canChooseDirectories = directories
+        p.allowsMultipleSelection = false
+        if p.runModal() == .OK, let url = p.url {
+            arg2 = url.path
+        }
+    }
+
     func saveOutputToFile() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "zerophoenix_output.txt"
@@ -4538,14 +4548,30 @@ struct ContentView: View {
                         Text(a2Label)
                             .font(.system(size: 11, weight: .bold))
                             .foregroundStyle(t.textSecondary)
-                        TextField(runner.selectedTool.arg2Placeholder ?? "", text: $runner.arg2)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 12, design: .monospaced))
-                            .foregroundStyle(t.textPrimary)
-                            .padding(7)
-                            .background(t.bgSurface)
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
-                            .cornerRadius(8)
+                        HStack(spacing: 6) {
+                            TextField(runner.selectedTool.arg2Placeholder ?? "", text: $runner.arg2)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(t.textPrimary)
+                                .padding(7)
+                                .background(t.bgSurface)
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
+                                .cornerRadius(8)
+                            let isDir = a2Label.lowercased().contains("dir") || a2Label.lowercased().contains("folder")
+                            Button {
+                                runner.browseArg2(directories: isDir)
+                            } label: {
+                                Label(isDir ? "Folder…" : "Browse…", systemImage: isDir ? "folder" : "doc")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 7)
+                                    .background(t.bgElevated)
+                                    .foregroundStyle(t.textPrimary)
+                                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
+                                    .cornerRadius(7)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
 

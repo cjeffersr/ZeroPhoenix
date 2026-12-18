@@ -553,7 +553,7 @@ public:
         std::string_view binary_name,
         const std::vector<std::string>& args,
         std::optional<std::string_view> lease_id = std::nullopt,
-        int timeout_ms = 5000);
+        int timeout_ms = 300000);
 
     // Shell command execution; rejects chaining/subshell metacharacters (;, &&, ||, |, `, $()).
     [[nodiscard]] PtyExecResult run_command(
@@ -561,7 +561,7 @@ public:
         std::string_view binary_name,
         std::string_view full_command,
         std::optional<std::string_view> lease_id = std::nullopt,
-        int timeout_ms = 5000);
+        int timeout_ms = 300000);
 
     static bool has_unsafe_shell_metachars(std::string_view cmd);
 
@@ -3020,14 +3020,28 @@ char** host_environ_ptr() noexcept {
 
 std::vector<std::string> build_child_env_storage(const std::string& overlay_root) {
     std::vector<std::string> env_store;
+    bool has_path = false;
     if (char** envp = host_environ_ptr(); envp != nullptr) {
         for (char** ep = envp; *ep != nullptr; ++ep) {
             std::string_view ev(*ep);
             if (ev.rfind("VROOT_ACTIVE=", 0) == 0 || ev.rfind("VROOT_OVERLAY=", 0) == 0) {
                 continue;
             }
+            if (ev.rfind("PATH=", 0) == 0) {
+                has_path = true;
+                std::string pval(ev.substr(5));
+                if (pval.find("/opt/homebrew/bin") == std::string::npos) {
+                    env_store.emplace_back("PATH=/opt/homebrew/bin:/usr/local/bin:" + pval);
+                } else {
+                    env_store.emplace_back(ev);
+                }
+                continue;
+            }
             env_store.emplace_back(ev);
         }
+    }
+    if (!has_path) {
+        env_store.emplace_back("PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin");
     }
     env_store.emplace_back("VROOT_ACTIVE=1");
     env_store.emplace_back("VROOT_OVERLAY=" + overlay_root);
