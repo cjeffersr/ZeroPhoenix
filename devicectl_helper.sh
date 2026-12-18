@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+export PATH="/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:${PATH:-/usr/bin:/bin:/usr/sbin:/sbin}"
 
 # ZeroPhoenix CoreDevice / xcrun devicectl Helper
 # Auto-discovers Xcode devicectl even when xcode-select points to CommandLineTools,
