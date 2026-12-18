@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 import IOKit
 import IOKit.usb
@@ -3277,6 +3278,204 @@ final class IOKitUSBHotplugMonitor: @unchecked Sendable {
     }
 }
 
+final class PTYSessionBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var masterFd: Int32 = -1
+
+    func setMasterFd(_ fd: Int32) {
+        lock.withLock {
+            masterFd = fd
+        }
+    }
+
+    func clearIfMatches(_ fd: Int32) {
+        lock.withLock {
+            if masterFd == fd { masterFd = -1 }
+        }
+    }
+
+    func writeString(_ text: String) {
+        let fd: Int32 = lock.withLock { masterFd }
+        guard fd >= 0, let data = text.data(using: .utf8) else { return }
+        data.withUnsafeBytes { rawBuf in
+            guard let base = rawBuf.baseAddress else { return }
+            var written = 0
+            while written < data.count {
+                let n = Darwin.write(fd, base.advanced(by: written), data.count - written)
+                if n <= 0 { break }
+                written += n
+            }
+        }
+    }
+}
+
+enum ANSIOutputRenderer {
+    static let defaultFg = Color(red: 0.90, green: 0.95, blue: 0.98)
+
+    private static func fgColor(for code: Int) -> Color? {
+        switch code {
+        case 30: return Color(red: 0.35, green: 0.38, blue: 0.44)
+        case 31: return Color(red: 0.96, green: 0.42, blue: 0.42)
+        case 32: return Color(red: 0.40, green: 0.88, blue: 0.56)
+        case 33: return Color(red: 0.96, green: 0.78, blue: 0.36)
+        case 34: return Color(red: 0.44, green: 0.68, blue: 0.98)
+        case 35: return Color(red: 0.82, green: 0.56, blue: 0.96)
+        case 36: return Color(red: 0.36, green: 0.86, blue: 0.92)
+        case 37: return Color(red: 0.90, green: 0.94, blue: 0.98)
+        case 90: return Color(red: 0.56, green: 0.60, blue: 0.68)
+        case 91: return Color(red: 1.00, green: 0.54, blue: 0.54)
+        case 92: return Color(red: 0.52, green: 0.96, blue: 0.68)
+        case 93: return Color(red: 1.00, green: 0.88, blue: 0.48)
+        case 94: return Color(red: 0.58, green: 0.80, blue: 1.00)
+        case 95: return Color(red: 0.92, green: 0.68, blue: 1.00)
+        case 96: return Color(red: 0.50, green: 0.94, blue: 0.98)
+        case 97: return Color.white
+        default: return nil
+        }
+    }
+
+    private static func bgColor(for code: Int) -> Color? {
+        switch code {
+        case 40: return Color.black.opacity(0.45)
+        case 41, 101: return Color(red: 0.80, green: 0.20, blue: 0.20).opacity(0.32)
+        case 42, 102: return Color(red: 0.18, green: 0.65, blue: 0.32).opacity(0.30)
+        case 43, 103: return Color(red: 0.78, green: 0.58, blue: 0.14).opacity(0.30)
+        case 44, 104: return Color(red: 0.20, green: 0.44, blue: 0.82).opacity(0.32)
+        case 45, 105: return Color(red: 0.58, green: 0.28, blue: 0.78).opacity(0.32)
+        case 46, 106: return Color(red: 0.16, green: 0.62, blue: 0.70).opacity(0.30)
+        case 47, 107: return Color.white.opacity(0.18)
+        default: return nil
+        }
+    }
+
+    static func stripANSI(_ input: String) -> String {
+        let normalized = input.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "")
+        guard normalized.contains("\u{001B}") else { return normalized }
+        var out = ""
+        out.reserveCapacity(normalized.count)
+        let scalars = Array(normalized.unicodeScalars)
+        var i = 0
+        while i < scalars.count {
+            if scalars[i].value == 0x1B {
+                i += 1
+                if i < scalars.count && scalars[i] == "[" {
+                    i += 1
+                    while i < scalars.count {
+                        let v = scalars[i].value
+                        i += 1
+                        if v >= 0x40 && v <= 0x7E { break }
+                    }
+                } else if i < scalars.count && scalars[i] == "]" {
+                    i += 1
+                    while i < scalars.count {
+                        if scalars[i].value == 0x07 { i += 1; break }
+                        if scalars[i].value == 0x1B && i + 1 < scalars.count && scalars[i + 1] == "\\" {
+                            i += 2; break
+                        }
+                        i += 1
+                    }
+                }
+                continue
+            }
+            out.unicodeScalars.append(scalars[i])
+            i += 1
+        }
+        return out
+    }
+
+    static func attributedString(from input: String) -> AttributedString {
+        let normalized = input.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "")
+        guard normalized.contains("\u{001B}") else {
+            var plain = AttributedString(normalized)
+            plain.foregroundColor = defaultFg
+            return plain
+        }
+
+        // Guard against massive multi-megabyte ANSI parses blocking UI frame time
+        if normalized.count > 160_000 {
+            var plain = AttributedString(stripANSI(normalized))
+            plain.foregroundColor = defaultFg
+            return plain
+        }
+
+        var result = AttributedString()
+        var currentFg: Color = defaultFg
+        var currentBg: Color? = nil
+        var isBold = false
+        var isDim = false
+        var isUnderline = false
+
+        let scalars = Array(normalized.unicodeScalars)
+        var i = 0
+        var chunk = ""
+
+        func flushChunk() {
+            guard !chunk.isEmpty else { return }
+            var seg = AttributedString(chunk)
+            seg.foregroundColor = isDim ? currentFg.opacity(0.65) : currentFg
+            if let bg = currentBg { seg.backgroundColor = bg }
+            if isBold { seg.font = .system(size: 12, weight: .bold, design: .monospaced) }
+            if isUnderline { seg.underlineStyle = .single }
+            result.append(seg)
+            chunk.removeAll(keepingCapacity: true)
+        }
+
+        while i < scalars.count {
+            if scalars[i].value == 0x1B {
+                flushChunk()
+                i += 1
+                if i < scalars.count && scalars[i] == "[" {
+                    i += 1
+                    var seq = ""
+                    var finalChar: UnicodeScalar = "m"
+                    while i < scalars.count {
+                        let sc = scalars[i]
+                        i += 1
+                        if sc.value >= 0x40 && sc.value <= 0x7E {
+                            finalChar = sc
+                            break
+                        }
+                        seq.unicodeScalars.append(sc)
+                    }
+                    if finalChar == "m" {
+                        let codes = seq.isEmpty ? [0] : seq.split(separator: ";").compactMap { Int($0) }
+                        for code in (codes.isEmpty ? [0] : codes) {
+                            switch code {
+                            case 0:
+                                currentFg = defaultFg; currentBg = nil; isBold = false; isDim = false; isUnderline = false
+                            case 1: isBold = true
+                            case 2: isDim = true
+                            case 4: isUnderline = true
+                            case 22: isBold = false; isDim = false
+                            case 24: isUnderline = false
+                            case 39: currentFg = defaultFg
+                            case 49: currentBg = nil
+                            default:
+                                if let fg = fgColor(for: code) { currentFg = fg }
+                                else if let bg = bgColor(for: code) { currentBg = bg }
+                            }
+                        }
+                    }
+                } else if i < scalars.count && scalars[i] == "]" {
+                    i += 1
+                    while i < scalars.count {
+                        if scalars[i].value == 0x07 { i += 1; break }
+                        if scalars[i].value == 0x1B && i + 1 < scalars.count && scalars[i + 1] == "\\" {
+                            i += 2; break
+                        }
+                        i += 1
+                    }
+                }
+                continue
+            }
+            chunk.unicodeScalars.append(scalars[i])
+            i += 1
+        }
+        flushChunk()
+        return result
+    }
+}
+
 final class ProcessControlBox: @unchecked Sendable {
     private let lock = NSLock()
     private var activeProcess: Process?
@@ -3376,6 +3575,10 @@ final class ZeroPhoenixRunner: ObservableObject {
     private var usbMonitor: IOKitUSBHotplugMonitor?
     @Published var usbHotplugActive: Bool = false
     @Published var lastUsbEventText: String = ""
+    private let ptySession = PTYSessionBox()
+    @Published var useInteractivePTY: Bool = true
+    @Published var ptyInputLine: String = ""
+
 
 
 
@@ -3809,7 +4012,7 @@ final class ZeroPhoenixRunner: ObservableObject {
     }
 
     var structuredOutputRows: [StructuredOutputRow] {
-        let text = outputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = ANSIOutputRenderer.stripANSI(outputText).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
         var pairs: [(String, String)] = []
 
@@ -3880,8 +4083,8 @@ final class ZeroPhoenixRunner: ObservableObject {
 
     var diffOutputLines: [OutputDiffLine] {
         guard !previousOutputText.isEmpty else { return [] }
-        let oldLines = previousOutputText.components(separatedBy: .newlines)
-        let newLines = outputText.components(separatedBy: .newlines)
+        let oldLines = ANSIOutputRenderer.stripANSI(previousOutputText).components(separatedBy: .newlines)
+        let newLines = ANSIOutputRenderer.stripANSI(outputText).components(separatedBy: .newlines)
         let diff = newLines.difference(from: oldLines)
         if diff.isEmpty { return [] }
 
@@ -3922,7 +4125,22 @@ final class ZeroPhoenixRunner: ObservableObject {
     }
 
     func stopCurrentProcess() {
+        ptySession.writeString("\u{0003}")
         processControl.stop()
+    }
+
+    func sendPTYInputLine() {
+        let line = ptyInputLine
+        ptyInputLine = ""
+        ptySession.writeString(line + "\n")
+    }
+
+    func sendPTYCtrlC() {
+        ptySession.writeString("\u{0003}")
+    }
+
+    func sendPTYEOF() {
+        ptySession.writeString("\u{0004}")
     }
 
     nonisolated private func resolvedWorkingDirectory(_ path: String) -> URL {
@@ -4461,6 +4679,8 @@ final class ZeroPhoenixRunner: ObservableObject {
         let envModel = llmModel
         let envPath = llmPath
         let isUnrestricted = unrestrictedMode
+        let usePTY = useInteractivePTY
+        let ptyBox = ptySession
         let cmdStr = executable == "/bin/bash" && arguments.count == 2 ? arguments[1] : ([executable] + arguments).joined(separator: " ")
 
         guard FileManager.default.isExecutableFile(atPath: executable) else {
@@ -4481,17 +4701,49 @@ final class ZeroPhoenixRunner: ObservableObject {
             process.executableURL = URL(fileURLWithPath: executable)
             process.arguments = arguments
             process.currentDirectoryURL = self.resolvedWorkingDirectory(cwd)
-            process.environment = self.buildExecutionEnvironment(
+            var env = self.buildExecutionEnvironment(
                 ptDir: ptDir, unres: isUnrestricted,
                 host: envHost, port: envPort, model: envModel, path: envPath
             )
 
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = pipe
+            var masterFd: Int32 = -1
+            var slaveFd: Int32 = -1
+            var ptyOpened = false
+            if usePTY {
+                var ws = winsize(ws_row: 40, ws_col: 140, ws_xpixel: 0, ws_ypixel: 0)
+                if openpty(&masterFd, &slaveFd, nil, nil, &ws) == 0 {
+                    ptyOpened = true
+                    env["TERM"] = "xterm-256color"
+                    env["COLORTERM"] = "truecolor"
+                    env["CLICOLOR"] = "1"
+                    env["CLICOLOR_FORCE"] = "1"
+                    env["FORCE_COLOR"] = "1"
+                }
+            }
+            process.environment = env
 
             let streamBuf = OutputStreamBuffer()
-            let readHandle = pipe.fileHandleForReading
+            let readHandle: FileHandle
+            var slaveHandle: FileHandle? = nil
+            var fallbackPipe: Pipe? = nil
+
+            if ptyOpened {
+                readHandle = FileHandle(fileDescriptor: masterFd, closeOnDealloc: false)
+                let sh = FileHandle(fileDescriptor: slaveFd, closeOnDealloc: false)
+                slaveHandle = sh
+                process.standardInput = sh
+                process.standardOutput = sh
+                process.standardError = sh
+                ptyBox.setMasterFd(masterFd)
+            } else {
+                let pipe = Pipe()
+                fallbackPipe = pipe
+                process.standardOutput = pipe
+                process.standardError = pipe
+                readHandle = pipe.fileHandleForReading
+            }
+            _ = fallbackPipe
+
             readHandle.readabilityHandler = { handle in
                 let chunk = handle.availableData
                 if chunk.isEmpty {
@@ -4508,10 +4760,29 @@ final class ZeroPhoenixRunner: ObservableObject {
             do {
                 control.setActive(process)
                 try process.run()
+                if ptyOpened, let sh = slaveHandle {
+                    try? sh.close()
+                    slaveHandle = nil
+                }
                 process.waitUntilExit()
                 readHandle.readabilityHandler = nil
-                let tail = readHandle.readDataToEndOfFile()
-                try? readHandle.close()
+                var tail = Data()
+                if ptyOpened {
+                    // Drain any remaining buffered PTY bytes without blocking on EIO
+                    var buf = [UInt8](repeating: 0, count: 4096)
+                    let flags = fcntl(masterFd, F_GETFL)
+                    _ = fcntl(masterFd, F_SETFL, flags | O_NONBLOCK)
+                    while true {
+                        let n = Darwin.read(masterFd, &buf, buf.count)
+                        if n > 0 { tail.append(contentsOf: buf[0..<n]) }
+                        else { break }
+                    }
+                    ptyBox.clearIfMatches(masterFd)
+                    Darwin.close(masterFd)
+                } else {
+                    tail = readHandle.readDataToEndOfFile()
+                    try? readHandle.close()
+                }
                 let finalData = streamBuf.finalize(tail: tail)
                 let wasCancelled = control.clearIfMatches(process)
 
@@ -4536,12 +4807,18 @@ final class ZeroPhoenixRunner: ObservableObject {
                         command: cmdStr,
                         exitCode: status,
                         durationMs: elapsedMs,
-                        output: finalOutputText.isEmpty ? "(no output)" : finalOutputText
+                        output: finalOutputText.isEmpty ? "(no output)" : ANSIOutputRenderer.stripANSI(finalOutputText)
                     )
                 }
             } catch {
                 readHandle.readabilityHandler = nil
-                try? readHandle.close()
+                if ptyOpened {
+                    if let sh = slaveHandle { try? sh.close() }
+                    ptyBox.clearIfMatches(masterFd)
+                    Darwin.close(masterFd)
+                } else {
+                    try? readHandle.close()
+                }
                 _ = control.clearIfMatches(process)
                 await MainActor.run {
                     self.outputText = "Failed to launch process: \(error.localizedDescription)"
@@ -5964,6 +6241,21 @@ struct ContentView: View {
                     .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
                     .cornerRadius(7)
 
+                    Button {
+                        runner.useInteractivePTY.toggle()
+                    } label: {
+                        Text(runner.useInteractivePTY ? "PTY ON" : "PIPE")
+                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background((runner.useInteractivePTY ? t.success : t.textSecondary).opacity(0.18))
+                            .foregroundStyle(runner.useInteractivePTY ? t.success : t.textSecondary)
+                            .overlay(RoundedRectangle(cornerRadius: 5).stroke((runner.useInteractivePTY ? t.success : t.border).opacity(0.5), lineWidth: 1))
+                            .cornerRadius(5)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Toggle live interactive POSIX PTY with ANSI colors vs standard pipe")
+
                     if runner.outputViewMode == .structured {
                         TextField("Filter keys/values…", text: $runner.structuredFilter)
                             .textFieldStyle(.plain)
@@ -6008,13 +6300,43 @@ struct ContentView: View {
                 Group {
                     switch runner.outputViewMode {
                     case .raw:
-                        ScrollView([.vertical, .horizontal]) {
-                            Text(runner.outputText)
-                                .font(.system(size: 12, design: .monospaced))
-                                .foregroundStyle(Color(red: 0.90, green: 0.95, blue: 0.98))
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(12)
+                        VStack(spacing: 0) {
+                            ScrollView([.vertical, .horizontal]) {
+                                Text(ANSIOutputRenderer.attributedString(from: runner.outputText))
+                                    .font(.system(size: 12, design: .monospaced))
+                                    .textSelection(.enabled)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(12)
+                            }
+                            if runner.isRunning && runner.useInteractivePTY {
+                                Divider().background(t.border)
+                                HStack(spacing: 6) {
+                                    Text("PTY ›")
+                                        .font(.system(size: 10, weight: .black, design: .monospaced))
+                                        .foregroundStyle(t.success)
+                                    TextField("Send stdin to live PTY (Enter to send)…", text: $runner.ptyInputLine)
+                                        .textFieldStyle(.plain)
+                                        .font(.system(size: 11.5, design: .monospaced))
+                                        .foregroundStyle(t.textPrimary)
+                                        .onSubmit { runner.sendPTYInputLine() }
+                                    Button("Send") { runner.sendPTYInputLine() }
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .buttonStyle(.borderedProminent)
+                                        .tint(t.accent)
+                                        .controlSize(.small)
+                                    Button("^C") { runner.sendPTYCtrlC() }
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                    Button("EOF") { runner.sendPTYEOF() }
+                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                        .buttonStyle(.bordered)
+                                        .controlSize(.small)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(t.bgElevated.opacity(0.85))
+                            }
                         }
                     case .structured:
                         let rows = runner.structuredOutputRows
@@ -6192,6 +6514,7 @@ struct ZeroPhoenixApp: App {
                 Toggle("Favorites Only", isOn: $runner.favoritesOnly)
                     .keyboardShortcut("f", modifiers: [.command, .shift])
                 Toggle("Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
+                Toggle("Interactive PTY + ANSI Color", isOn: $runner.useInteractivePTY)
                 Divider()
                 Menu("Switch UI Theme") {
                     ForEach(ZpxThemeId.allCases) { tid in
