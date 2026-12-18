@@ -3476,6 +3476,168 @@ enum ANSIOutputRenderer {
     }
 }
 
+enum ZpxDAGNodeStatus: String, Sendable {
+    case pending = "PENDING"
+    case running = "RUNNING"
+    case succeeded = "OK"
+    case failed = "FAIL"
+    case skipped = "SKIP"
+}
+
+struct ZpxDAGNodeSpec: Identifiable, Codable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let command: String
+    let dependsOn: [String]
+    let runIf: String // "all_succeeded", "always", "any_failed"
+    let retries: Int
+    let fanOutDevices: Bool
+}
+
+struct ZpxDAGWorkflowSpec: Identifiable, Codable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let plane: String // "mobile" or "software"
+    let summary: String
+    let nodes: [ZpxDAGNodeSpec]
+}
+
+struct ZpxDAGNodeRuntime: Identifiable, Sendable {
+    let id: String
+    var status: ZpxDAGNodeStatus = .pending
+    var exitCode: Int32 = 0
+    var durationMs: Int = 0
+    var attempts: Int = 0
+    var detail: String = ""
+}
+
+let kBuiltInDAGWorkflows: [ZpxDAGWorkflowSpec] = [
+    ZpxDAGWorkflowSpec(
+        id: "dag.mobile.fleet_fanout",
+        title: "Multi-Device Fleet Health Fan-Out",
+        plane: "mobile",
+        summary: "Fans out in parallel across every connected USB iOS/Android device, then aggregates a fleet status summary.",
+        nodes: [
+            ZpxDAGNodeSpec(id: "usb_bus", title: "IOKit USB Bus Snapshot", command: #"ioreg -p IOUSB -w0 -l | grep -E 'USB Product Name|idVendor|idProduct' | head -n 30 || true"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "device_probe", title: "Parallel Device Telemetry Fan-Out", command: #"if [ "$ZPX_TARGET_PLATFORM" = "iOS" ]; then ideviceinfo -u "$ZPX_TARGET_DEVICE" 2>/dev/null | grep -E 'DeviceName|ProductType|ProductVersion|HardwareModel' || echo "iOS $ZPX_TARGET_DEVICE"; elif [ "$ZPX_TARGET_PLATFORM" = "Android" ]; then adb -s "$ZPX_TARGET_DEVICE" shell 'echo Model=$(getprop ro.product.model) Android=$(getprop ro.build.version.release) Patch=$(getprop ro.build.version.security_patch)'; else echo "Target=$ZPX_TARGET_DEVICE Platform=$ZPX_TARGET_PLATFORM"; fi"#, dependsOn: ["usb_bus"], runIf: "always", retries: 1, fanOutDevices: true),
+            ZpxDAGNodeSpec(id: "fleet_summary", title: "Fleet Audit Summary", command: #"echo "Fleet probe completed at $(date -u +%Y-%m-%dT%H:%M:%SZ)""#, dependsOn: ["device_probe"], runIf: "always", retries: 0, fanOutDevices: false)
+        ]
+    ),
+    ZpxDAGWorkflowSpec(
+        id: "dag.mobile.ios_audit",
+        title: "iOS Lockdown & CoreDevice Audit DAG",
+        plane: "mobile",
+        summary: "Runs parallel libimobiledevice + CoreDevice/pymobiledevice3 checks and captures device state.",
+        nodes: [
+            ZpxDAGNodeSpec(id: "usbmux", title: "Check usbmuxd & Paired UDIDs", command: #"idevice_id -l 2>&1 || true"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "devicectl", title: "CoreDevice / pymobiledevice3 List", command: #"devicectl_helper.sh list 2>&1 | head -n 40 || true"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "lockdown_diag", title: "Device Lockdown Probe", command: #"U=$(idevice_id -l 2>/dev/null | head -n 1); if [ -n "$U" ]; then ideviceinfo -u "$U" 2>&1 | grep -E 'DeviceName|ProductType|ProductVersion|ActivationState|BuildVersion'; else echo 'No iOS device connected'; fi"#, dependsOn: ["usbmux", "devicectl"], runIf: "always", retries: 1, fanOutDevices: false)
+        ]
+    ),
+    ZpxDAGWorkflowSpec(
+        id: "dag.mobile.android_security",
+        title: "Android ADB Fleet Security DAG",
+        plane: "mobile",
+        summary: "Parallel ADB state, SELinux, verified boot, and bootloader lock audit across connected Android devices.",
+        nodes: [
+            ZpxDAGNodeSpec(id: "adb_list", title: "Enumerate ADB Devices", command: #"adb devices -l 2>&1 || true"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "android_sec", title: "Security & Verified Boot Fan-Out", command: #"if [ "$ZPX_TARGET_PLATFORM" = "Android" ]; then adb -s "$ZPX_TARGET_DEVICE" shell 'echo SELinux=$(getenforce) Boot=$(getprop ro.boot.verifiedbootstate) FlashLock=$(getprop ro.boot.flash.locked) Build=$(getprop ro.build.fingerprint)'; else echo 'Skipping non-Android target'; fi"#, dependsOn: ["adb_list"], runIf: "always", retries: 1, fanOutDevices: true)
+        ]
+    ),
+    ZpxDAGWorkflowSpec(
+        id: "dag.software.macos_security",
+        title: "macOS Security & Posture Audit DAG",
+        plane: "software",
+        summary: "Executes parallel SIP, Gatekeeper, FileVault, Firewall, and LaunchAgent checks simultaneously.",
+        nodes: [
+            ZpxDAGNodeSpec(id: "sip", title: "SIP & Gatekeeper Status", command: #"csrutil status 2>&1; spctl --status 2>&1 || true"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "fw", title: "Application Firewall & FileVault", command: #"/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate 2>&1; fdesetup status 2>&1 || true"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "agents", title: "User LaunchAgents Inventory", command: #"ls -la ~/Library/LaunchAgents 2>/dev/null | head -n 25 || echo 'None'"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "report", title: "Posture Gate Summary", command: #"echo "macOS $(sw_vers -productVersion) ($(uname -m)) security posture audit complete.""#, dependsOn: ["sip", "fw", "agents"], runIf: "always", retries: 0, fanOutDevices: false)
+        ]
+    ),
+    ZpxDAGWorkflowSpec(
+        id: "dag.software.toolchain_health",
+        title: "Parallel Dev & Toolchain Health DAG",
+        plane: "software",
+        summary: "Checks Swift, Clang, Git, Python, and Homebrew in parallel waves with instant version aggregation.",
+        nodes: [
+            ZpxDAGNodeSpec(id: "swift_clang", title: "Swift & Clang Compilers", command: #"swift --version | head -n 1; clang++ --version | head -n 1"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "git_py", title: "Git & Python Runtimes", command: #"git --version; python3 --version"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "brew", title: "Homebrew & Disk Free", command: #"brew --version 2>/dev/null | head -n 1 || echo 'brew not installed'; df -H / | awk 'NR==2{print "Disk Free: "$4" ("$5" used)"}'"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "done", title: "Toolchain Ready Check", command: #"echo "All parallel toolchain probes finished on $(hostname)""#, dependsOn: ["swift_clang", "git_py", "brew"], runIf: "all_succeeded", retries: 0, fanOutDevices: false)
+        ]
+    ),
+    ZpxDAGWorkflowSpec(
+        id: "dag.software.net_storage",
+        title: "Network & Storage Diagnostics DAG",
+        plane: "software",
+        summary: "Parallel active interfaces, DNS resolvers, listening ports, and APFS volume health.",
+        nodes: [
+            ZpxDAGNodeSpec(id: "net_if", title: "Interfaces & Default Route", command: #"route -n get default 2>/dev/null | grep -E 'gateway|interface'; scutil --dns | grep 'nameserver\[' | head -n 6"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "ports", title: "Listening TCP Sockets", command: #"lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | head -n 20 || true"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "apfs", title: "APFS & Volume Summary", command: #"diskutil apfs list 2>/dev/null | grep -E 'Container|Capacity|Name:' | head -n 20 || df -H"#, dependsOn: [], runIf: "all_succeeded", retries: 0, fanOutDevices: false),
+            ZpxDAGNodeSpec(id: "net_done", title: "Diagnostics Complete", command: #"echo "Parallel Network & Storage DAG complete at $(date +%H:%M:%S)""#, dependsOn: ["net_if", "ports", "apfs"], runIf: "always", retries: 0, fanOutDevices: false)
+        ]
+    )
+]
+
+final class EvidenceVaultStore: @unchecked Sendable {
+    let rootDir: URL
+
+    init() {
+        let appSup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        self.rootDir = appSup.appendingPathComponent("ZeroPhoenix/vault", isDirectory: true)
+        try? FileManager.default.createDirectory(at: rootDir, withIntermediateDirectories: true)
+    }
+
+    struct Manifest: Codable {
+        let bundleId: String
+        let createdAtUTC: String
+        let plane: String
+        let title: String
+        let exitCode: Int32
+        let durationMs: Int
+        let fnv1a64Hash: String
+        let outputBytes: Int
+    }
+
+    @discardableResult
+    func saveBundle(plane: String, title: String, exitCode: Int32, durationMs: Int, output: String) -> URL? {
+        let f = DateFormatter()
+        f.dateFormat = "yyyyMMdd_HHmmss"
+        let safeTitle = title.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "_" }.prefix(36)
+        let bundleId = "\(f.string(from: Date()))_\(String(safeTitle))"
+        let dir = rootDir.appendingPathComponent(bundleId, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let clean = ANSIOutputRenderer.stripANSI(output)
+            let outURL = dir.appendingPathComponent("output.log")
+            try clean.write(to: outURL, atomically: true, encoding: .utf8)
+
+            let iso = ISO8601DateFormatter().string(from: Date())
+            let manifest = Manifest(
+                bundleId: bundleId,
+                createdAtUTC: iso,
+                plane: plane,
+                title: title,
+                exitCode: exitCode,
+                durationMs: durationMs,
+                fnv1a64Hash: RunLedgerStore.fnv1a64Hex(clean),
+                outputBytes: clean.utf8.count
+            )
+            let enc = JSONEncoder()
+            enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let mData = try enc.encode(manifest)
+            try mData.write(to: dir.appendingPathComponent("manifest.json"))
+            return dir
+        } catch {
+            return nil
+        }
+    }
+}
+
 final class ProcessControlBox: @unchecked Sendable {
     private let lock = NSLock()
     private var activeProcess: Process?
@@ -3578,6 +3740,13 @@ final class ZeroPhoenixRunner: ObservableObject {
     private let ptySession = PTYSessionBox()
     @Published var useInteractivePTY: Bool = true
     @Published var ptyInputLine: String = ""
+    private let evidenceVault = EvidenceVaultStore()
+    @Published var showDAGSheet: Bool = false
+    @Published var dagWorkflows: [ZpxDAGWorkflowSpec] = kBuiltInDAGWorkflows
+    @Published var activeDAGId: String = ""
+    @Published var dagNodeStates: [String: ZpxDAGNodeRuntime] = [:]
+    @Published var lastVaultBundlePath: String = ""
+
 
 
 
@@ -4292,6 +4461,218 @@ final class ZeroPhoenixRunner: ObservableObject {
         }
     }
 
+    func revealVaultInFinder() {
+        NSWorkspace.shared.open(evidenceVault.rootDir)
+    }
+
+    func saveCurrentOutputToVault() {
+        let plane = selectedTool.category.plane.rawValue.lowercased()
+        if let dir = evidenceVault.saveBundle(
+            plane: plane,
+            title: selectedTool.title,
+            exitCode: lastExitCode,
+            durationMs: lastDurationMs,
+            output: outputText
+        ) {
+            lastVaultBundlePath = dir.path
+            outputText += "\n\n✓ Saved Evidence Vault bundle: \(dir.path)"
+        }
+    }
+
+    func runDAGWorkflow(_ workflow: ZpxDAGWorkflowSpec) {
+        guard !isRunning else { return }
+        isRunning = true
+        activeDAGId = workflow.id
+        var initialStates: [String: ZpxDAGNodeRuntime] = [:]
+        for n in workflow.nodes {
+            initialStates[n.id] = ZpxDAGNodeRuntime(id: n.id, status: .pending)
+        }
+        dagNodeStates = initialStates
+
+        let control = processControl
+        control.reset()
+        let cwd = workspaceDir
+        let ptDir = platformToolsDir
+        let unres = unrestrictedMode
+        let devicesSnapshot = connectedDevices
+        let vault = evidenceVault
+        let totalStart = Date()
+
+        if !outputText.isEmpty { previousOutputText = outputText }
+        outputText = "▶ Running DAG Workflow: \(workflow.title) (\(workflow.nodes.count) nodes · parallel waves)\n"
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            var remaining = workflow.nodes
+            var completedStatuses: [String: ZpxDAGNodeStatus] = [:]
+            let stateLock = NSLock()
+            var accumulated = "▶ DAG WORKFLOW: \(workflow.title) [\(workflow.plane.uppercased())]\n\(workflow.summary)\n"
+            var overallCode: Int32 = 0
+
+            while !remaining.isEmpty {
+                if control.isCancelled() {
+                    accumulated += "\n⛔ DAG cancelled by user.\n"
+                    overallCode = 130
+                    break
+                }
+
+                // Select all nodes whose dependencies are satisfied (run this wave in parallel!)
+                let ready = remaining.filter { node in
+                    node.dependsOn.allSatisfy { completedStatuses[$0] != nil }
+                }
+                if ready.isEmpty {
+                    accumulated += "\n⛔ DAG cycle or unresolved dependency detected; stopping.\n"
+                    overallCode = -1
+                    break
+                }
+                let readyIds = Set(ready.map { $0.id })
+                remaining.removeAll { readyIds.contains($0.id) }
+
+                let waveGroup = DispatchGroup()
+                for node in ready {
+                    // Evaluate runIf condition against upstream dependencies
+                    let depStatuses = node.dependsOn.compactMap { completedStatuses[$0] }
+                    let shouldRun: Bool
+                    switch node.runIf {
+                    case "always": shouldRun = true
+                    case "any_failed": shouldRun = depStatuses.contains(.failed)
+                    default: shouldRun = !depStatuses.contains(.failed) && !depStatuses.contains(.skipped)
+                    }
+
+                    if !shouldRun {
+                        stateLock.withLock {
+                            completedStatuses[node.id] = .skipped
+                            accumulated += "\n⊘ [NODE \(node.id)] \(node.title) — SKIPPED (runIf=\(node.runIf))\n"
+                        }
+                        DispatchQueue.main.async {
+                            self.dagNodeStates[node.id] = ZpxDAGNodeRuntime(id: node.id, status: .skipped, detail: "Skipped (\(node.runIf))")
+                        }
+                        continue
+                    }
+
+                    waveGroup.enter()
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        defer { waveGroup.leave() }
+                        let nodeStart = Date()
+                        DispatchQueue.main.async {
+                            self.dagNodeStates[node.id] = ZpxDAGNodeRuntime(id: node.id, status: .running, detail: node.fanOutDevices ? "Fan-out across \(max(1, devicesSnapshot.count)) target(s)…" : "Running…")
+                        }
+
+                        // Build target list: parallel fan-out across connected USB devices if enabled
+                        let targets: [(id: String, platform: String)] = node.fanOutDevices && !devicesSnapshot.isEmpty
+                            ? devicesSnapshot.map { ($0.id, $0.platform) }
+                            : [("", "Host")]
+
+                        let fanGroup = DispatchGroup()
+                        var fanOutputs: [String] = []
+                        var nodeExit: Int32 = 0
+                        var totalAttempts = 0
+                        let fanLock = NSLock()
+
+                        for tgt in targets {
+                            fanGroup.enter()
+                            DispatchQueue.global(qos: .userInitiated).async {
+                                defer { fanGroup.leave() }
+                                var attempt = 0
+                                var lastCode: Int32 = 0
+                                var lastOut = ""
+                                let maxAttempts = max(1, node.retries + 1)
+
+                                while attempt < maxAttempts {
+                                    attempt += 1
+                                    let proc = Process()
+                                    proc.executableURL = URL(fileURLWithPath: "/bin/bash")
+                                    proc.arguments = ["-lc", node.command]
+                                    proc.currentDirectoryURL = self.resolvedWorkingDirectory(cwd)
+                                    var env = self.buildExecutionEnvironment(ptDir: ptDir, unres: unres)
+                                    env["ZPX_TARGET_DEVICE"] = tgt.id
+                                    env["ZPX_TARGET_PLATFORM"] = tgt.platform
+                                    proc.environment = env
+
+                                    let pipe = Pipe()
+                                    proc.standardOutput = pipe
+                                    proc.standardError = pipe
+                                    do {
+                                        try proc.run()
+                                        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                                        proc.waitUntilExit()
+                                        try? pipe.fileHandleForReading.close()
+                                        lastCode = proc.terminationStatus
+                                        lastOut = String(data: data, encoding: .utf8) ?? ""
+                                    } catch {
+                                        try? pipe.fileHandleForReading.close()
+                                        lastCode = -1
+                                        lastOut = "Launch error: \(error.localizedDescription)"
+                                    }
+                                    if lastCode == 0 { break }
+                                }
+
+                                fanLock.withLock {
+                                    totalAttempts += attempt
+                                    if lastCode != 0 { nodeExit = lastCode }
+                                    let header = tgt.id.isEmpty ? "" : "  [Target \(tgt.platform): \(tgt.id)] "
+                                    let body = lastOut.trimmingCharacters(in: .whitespacesAndNewlines)
+                                    fanOutputs.append("\(header)\(body.isEmpty ? "(no output)" : body)")
+                                }
+                            }
+                        }
+                        fanGroup.wait()
+
+                        let nodeMs = Int(Date().timeIntervalSince(nodeStart) * 1000)
+                        let finalStatus: ZpxDAGNodeStatus = (nodeExit == 0) ? .succeeded : .failed
+                        let joinedOut = fanOutputs.joined(separator: "\n")
+
+                        stateLock.withLock {
+                            completedStatuses[node.id] = finalStatus
+                            if nodeExit != 0 { overallCode = nodeExit }
+                            accumulated += "\n═══ [NODE \(node.id)] \(node.title) (\(finalStatus.rawValue) · \(nodeMs)ms · exit \(nodeExit)) ═══\n\(joinedOut)\n"
+                        }
+                        let snap = stateLock.withLock { accumulated }
+                        DispatchQueue.main.async {
+                            self.dagNodeStates[node.id] = ZpxDAGNodeRuntime(
+                                id: node.id,
+                                status: finalStatus,
+                                exitCode: nodeExit,
+                                durationMs: nodeMs,
+                                attempts: totalAttempts,
+                                detail: "\(targets.count) target(s) · \(nodeMs)ms"
+                            )
+                            self.outputText = snap
+                        }
+                    }
+                }
+                waveGroup.wait()
+            }
+
+            let totalMs = Int(Date().timeIntervalSince(totalStart) * 1000)
+            let bundleDir = vault.saveBundle(
+                plane: workflow.plane,
+                title: workflow.title,
+                exitCode: overallCode,
+                durationMs: totalMs,
+                output: accumulated
+            )
+            let vaultLine = bundleDir.map { "\n✓ Evidence Vault bundle: \($0.path)" } ?? ""
+            let finalText = accumulated + "\n✓ DAG finished in \(totalMs)ms (exit \(overallCode))." + vaultLine
+
+            DispatchQueue.main.async {
+                self.outputText = finalText
+                self.lastExitCode = overallCode
+                self.lastDurationMs = totalMs
+                self.isRunning = false
+                if let p = bundleDir?.path { self.lastVaultBundlePath = p }
+                self.recordLedgerRun(
+                    plane: workflow.plane,
+                    actionId: "dag:\(workflow.id)",
+                    targetId: self.activeTargetDeviceId,
+                    command: workflow.nodes.map { $0.id }.joined(separator: " -> "),
+                    exitCode: overallCode,
+                    durationMs: totalMs,
+                    output: finalText
+                )
+            }
+        }
+    }
+
     func scanHostBinaries() {
         let dirs = [
             "/opt/homebrew/bin",
@@ -4827,6 +5208,127 @@ final class ZeroPhoenixRunner: ObservableObject {
                 }
             }
         }
+    }
+}
+
+struct DAGWorkflowsSheetView: View {
+    @ObservedObject var runner: ZeroPhoenixRunner
+    @Environment(\.dismiss) private var dismiss
+
+    private func statusColor(_ status: ZpxDAGNodeStatus, theme t: ZpxTheme) -> Color {
+        switch status {
+        case .pending: return t.textSecondary
+        case .running: return t.accent
+        case .succeeded: return t.success
+        case .failed: return t.danger
+        case .skipped: return t.warning
+        }
+    }
+
+    var body: some View {
+        let t = runner.theme
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("v4.0 DAG Workflows & Fleet Fan-Out (\(runner.dagWorkflows.count))")
+                        .font(.title3.bold())
+                        .foregroundStyle(t.textPrimary)
+                    Text("Parallel wave execution, conditional runIf gates, automatic retries, multi-device USB fan-out, and Evidence Vault capture")
+                        .font(.caption)
+                        .foregroundStyle(t.textSecondary)
+                }
+                Spacer()
+                Button("Open Evidence Vault") { runner.revealVaultInFinder() }
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(t.accent)
+            }
+
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    ForEach(runner.dagWorkflows) { wf in
+                        let isActiveWF = runner.activeDAGId == wf.id
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 8) {
+                                Text(wf.plane.uppercased())
+                                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background((wf.plane == "mobile" ? t.accent : t.accentSecondary).opacity(0.2))
+                                    .foregroundStyle(wf.plane == "mobile" ? t.accent : t.accentSecondary)
+                                    .cornerRadius(4)
+                                Text(wf.title)
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(t.textPrimary)
+                                Spacer()
+                                Button {
+                                    runner.runDAGWorkflow(wf)
+                                } label: {
+                                    Label(isActiveWF && runner.isRunning ? "Running…" : "Run DAG", systemImage: "play.fill")
+                                        .font(.system(size: 11, weight: .bold))
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(wf.plane == "mobile" ? t.accent : t.accentSecondary)
+                                .disabled(runner.isRunning)
+                            }
+
+                            Text(wf.summary)
+                                .font(.system(size: 11))
+                                .foregroundStyle(t.textSecondary)
+
+                            // Visual Node Graph Status Rows
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(wf.nodes) { node in
+                                    let rt = isActiveWF ? (runner.dagNodeStates[node.id] ?? ZpxDAGNodeRuntime(id: node.id)) : ZpxDAGNodeRuntime(id: node.id)
+                                    HStack(spacing: 8) {
+                                        Text(rt.status.rawValue)
+                                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                                            .frame(width: 56)
+                                            .padding(.vertical, 2)
+                                            .background(statusColor(rt.status, theme: t).opacity(0.2))
+                                            .foregroundStyle(statusColor(rt.status, theme: t))
+                                            .cornerRadius(4)
+                                        Text(node.title)
+                                            .font(.system(size: 11, weight: .semibold))
+                                            .foregroundStyle(t.textPrimary)
+                                        if node.fanOutDevices {
+                                            Text("FAN-OUT")
+                                                .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                                .background(t.warning.opacity(0.2))
+                                                .foregroundStyle(t.warning)
+                                                .cornerRadius(3)
+                                        }
+                                        if !node.dependsOn.isEmpty {
+                                            Text("← \(node.dependsOn.joined(separator: ", "))")
+                                                .font(.system(size: 9.5, design: .monospaced))
+                                                .foregroundStyle(t.textSecondary)
+                                        }
+                                        Spacer()
+                                        if !rt.detail.isEmpty {
+                                            Text(rt.detail)
+                                                .font(.system(size: 10, design: .monospaced))
+                                                .foregroundStyle(t.textSecondary)
+                                        }
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(t.bgElevated.opacity(0.55))
+                                    .cornerRadius(6)
+                                }
+                            }
+                        }
+                        .padding(12)
+                        .background(t.bgSurface)
+                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(isActiveWF ? t.accent : t.border, lineWidth: isActiveWF ? 1.5 : 1))
+                        .cornerRadius(10)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 880, height: 620)
+        .background(t.bgCanvas)
+        .preferredColorScheme(t.colorScheme)
     }
 }
 
@@ -6270,7 +6772,11 @@ struct ContentView: View {
                     }
 
                     Spacer()
-                    Button("Ledger (\(runner.ledgerEntries.count))") {
+                    Button("DAGs") { runner.showDAGSheet = true }
+                        .font(.caption)
+                    Button("Vault") { runner.saveCurrentOutputToVault() }
+                        .font(.caption)
+                                        Button("Ledger (\(runner.ledgerEntries.count))") {
                         runner.reloadLedger()
                         runner.showLedgerSheet = true
                     }
@@ -6441,6 +6947,9 @@ struct ContentView: View {
         .sheet(isPresented: $runner.showLedgerSheet) {
             RunLedgerSheetView(runner: runner)
         }
+        .sheet(isPresented: $runner.showDAGSheet) {
+            DAGWorkflowsSheetView(runner: runner)
+        }
     }
 }
 
@@ -6485,6 +6994,9 @@ struct ZeroPhoenixApp: App {
                     runner.showLedgerSheet = true
                 }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
+                Button("DAG Workflows & Fleet Fan-Out…") { runner.showDAGSheet = true }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                Button("Open Evidence Vault in Finder") { runner.revealVaultInFinder() }
                 Button("Paths & AI Settings…") { runner.showSettingsSheet = true }
                     .keyboardShortcut(",", modifiers: .command)
                 Divider()
