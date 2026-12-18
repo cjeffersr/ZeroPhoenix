@@ -3638,6 +3638,279 @@ final class EvidenceVaultStore: @unchecked Sendable {
     }
 }
 
+struct ZpxPluginParam: Identifiable, Codable, Hashable, Sendable {
+    let name: String
+    let label: String
+    let type: String // "string", "bool", "enum", "file"
+    let defaultValue: String
+    let options: [String]?
+    var id: String { name }
+}
+
+struct ZpxPluginAction: Identifiable, Codable, Hashable, Sendable {
+    let id: String
+    let title: String
+    let plane: String // "mobile" or "software"
+    let summary: String
+    let commandTemplate: String
+    let params: [ZpxPluginParam]
+}
+
+struct ZpxPluginPack: Identifiable, Codable, Hashable, Sendable {
+    let id: String
+    let name: String
+    let version: String
+    let author: String
+    let actions: [ZpxPluginAction]
+}
+
+final class ZpxPluginStore: @unchecked Sendable {
+    let pluginsDir: URL
+
+    init() {
+        let appSup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        self.pluginsDir = appSup.appendingPathComponent("ZeroPhoenix/plugins", isDirectory: true)
+        try? FileManager.default.createDirectory(at: pluginsDir, withIntermediateDirectories: true)
+        seedStarterPackIfEmpty()
+    }
+
+    private func seedStarterPackIfEmpty() {
+        let existing = (try? FileManager.default.contentsOfDirectory(at: pluginsDir, includingPropertiesForKeys: nil)) ?? []
+        if existing.contains(where: { $0.pathExtension == "json" }) { return }
+        let starter = ZpxPluginPack(
+            id: "zpx.starter.typed",
+            name: "ZeroPhoenix Starter Typed Pack",
+            version: "1.0.0",
+            author: "ZeroPhoenix",
+            actions: [
+                ZpxPluginAction(
+                    id: "plugin.software.port_probe",
+                    title: "Typed TCP Port & TLS Probe",
+                    plane: "software",
+                    summary: "Checks TCP reachability and optional TLS certificate chain on any host:port.",
+                    commandTemplate: #"nc -z -v -G 3 "${host}" "${port}" 2>&1; if [ "${check_tls}" = "true" ]; then echo | openssl s_client -servername "${host}" -connect "${host}:${port}" 2>/dev/null | openssl x509 -noout -subject -issuer -dates; fi"#,
+                    params: [
+                        ZpxPluginParam(name: "host", label: "Hostname / IP", type: "string", defaultValue: "127.0.0.1", options: nil),
+                        ZpxPluginParam(name: "port", label: "Port", type: "string", defaultValue: "443", options: nil),
+                        ZpxPluginParam(name: "check_tls", label: "Inspect TLS Certificate", type: "bool", defaultValue: "false", options: nil)
+                    ]
+                ),
+                ZpxPluginAction(
+                    id: "plugin.software.file_hash_audit",
+                    title: "Typed File Hash & Signature Audit",
+                    plane: "software",
+                    summary: "Computes SHA-256 and checks macOS codesign/xattr quarantine flags on any file.",
+                    commandTemplate: #"shasum -a 256 "${target_file}"; xattr -l "${target_file}" 2>/dev/null || true; if [ "${verify_sign}" = "true" ]; then codesign -dv --verbose=2 "${target_file}" 2>&1 || true; fi"#,
+                    params: [
+                        ZpxPluginParam(name: "target_file", label: "Target File", type: "file", defaultValue: "/bin/ls", options: nil),
+                        ZpxPluginParam(name: "verify_sign", label: "Verify Code Signature", type: "bool", defaultValue: "true", options: nil)
+                    ]
+                ),
+                ZpxPluginAction(
+                    id: "plugin.mobile.adb_pkg_filter",
+                    title: "Typed Android Package Filter",
+                    plane: "mobile",
+                    summary: "Lists installed Android packages filtered by scope (all, third-party, system, disabled).",
+                    commandTemplate: #"adb shell pm list packages "${scope_flag}" 2>&1 | head -n 80"#,
+                    params: [
+                        ZpxPluginParam(name: "scope_flag", label: "Package Scope", type: "enum", defaultValue: "-3", options: ["-3", "-s", "-d", "-e", ""])
+                    ]
+                )
+            ]
+        )
+        let enc = JSONEncoder()
+        enc.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? enc.encode(starter) {
+            try? data.write(to: pluginsDir.appendingPathComponent("starter_plugins.json"))
+        }
+    }
+
+    func loadAllPacks() -> [ZpxPluginPack] {
+        let urls = (try? FileManager.default.contentsOfDirectory(at: pluginsDir, includingPropertiesForKeys: nil)) ?? []
+        var packs: [ZpxPluginPack] = []
+        let dec = JSONDecoder()
+        for url in urls.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) where url.pathExtension == "json" {
+            if let data = try? Data(contentsOf: url), let pack = try? dec.decode(ZpxPluginPack.self, from: data) {
+                packs.append(pack)
+            }
+        }
+        return packs
+    }
+}
+
+struct BinaryInspectionResult: Sendable {
+    let path: String
+    let formatName: String
+    let fileSizeBytes: Int64
+    let fnv1a64: String
+    let summaryPairs: [(String, String)]
+    let deepDetails: String
+    let hexDump: String
+}
+
+enum BinaryWorkbenchInspector {
+    private static func readUInt32LE(_ d: Data, _ off: Int) -> UInt32 {
+        guard off + 4 <= d.count else { return 0 }
+        return UInt32(d[off]) | (UInt32(d[off+1]) << 8) | (UInt32(d[off+2]) << 16) | (UInt32(d[off+3]) << 24)
+    }
+
+    private static func readUInt32BE(_ d: Data, _ off: Int) -> UInt32 {
+        guard off + 4 <= d.count else { return 0 }
+        return (UInt32(d[off]) << 24) | (UInt32(d[off+1]) << 16) | (UInt32(d[off+2]) << 8) | UInt32(d[off+3])
+    }
+
+    private static func readUInt64BE(_ d: Data, _ off: Int) -> UInt64 {
+        guard off + 8 <= d.count else { return 0 }
+        return (UInt64(readUInt32BE(d, off)) << 32) | UInt64(readUInt32BE(d, off + 4))
+    }
+
+    private static func quickExec(_ path: String, _ args: [String]) -> String {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = args
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        defer { try? pipe.fileHandleForReading.close() }
+        guard (try? p.run()) != nil else { return "" }
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        p.waitUntilExit()
+        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    static func makeHexDump(_ data: Data, maxBytes: Int = 512) -> String {
+        let count = min(data.count, maxBytes)
+        var lines: [String] = []
+        var offset = 0
+        while offset < count {
+            let end = min(offset + 16, count)
+            var hexPart = ""
+            var asciiPart = ""
+            for i in offset..<end {
+                let b = data[i]
+                hexPart += String(format: "%02X ", b)
+                if i == offset + 7 { hexPart += " " }
+                asciiPart += (b >= 32 && b <= 126) ? String(UnicodeScalar(b)) : "."
+            }
+            let paddedHex = hexPart.padding(toLength: 50, withPad: " ", startingAt: 0)
+            lines.append(String(format: "%08X  %@ |%@|", offset, paddedHex, asciiPart))
+            offset += 16
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    static func inspect(path: String) -> BinaryInspectionResult {
+        let url = URL(fileURLWithPath: path)
+        let attrs = (try? FileManager.default.attributesOfItem(atPath: path)) ?? [:]
+        let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+        guard let fh = try? FileHandle(forReadingFrom: url) else {
+            return BinaryInspectionResult(
+                path: path, formatName: "Unreadable / Directory", fileSizeBytes: size, fnv1a64: "0000000000000000",
+                summaryPairs: [("Error", "Cannot open file for reading")], deepDetails: "", hexDump: ""
+            )
+        }
+        defer { try? fh.close() }
+        let head = (try? fh.read(upToCount: 4096)) ?? Data()
+        let hashStr = RunLedgerStore.fnv1a64Hex(String(decoding: head, as: UTF8.self) + ":\(size)")
+
+        var format = "Unknown Binary / Data"
+        var pairs: [(String, String)] = [
+            ("File", url.lastPathComponent),
+            ("Size", "\(size) bytes"),
+            ("Header Hash", hashStr)
+        ]
+        var details = ""
+
+        let magic4BE = readUInt32BE(head, 0)
+        let magic4LE = readUInt32LE(head, 0)
+        let ascii8 = head.count >= 8 ? String(decoding: head.prefix(8), as: UTF8.self) : ""
+        let ascii4 = head.count >= 4 ? String(decoding: head.prefix(4), as: UTF8.self) : ""
+
+        if magic4LE == 0xFEEDFACF || magic4LE == 0xFEEDFACE || magic4BE == 0xCAFEBABE || magic4BE == 0xFEEDFACF {
+            format = (magic4BE == 0xCAFEBABE) ? "Mach-O Universal Fat Binary" : "Mach-O Executable / Dylib"
+            let archs = quickExec("/usr/bin/lipo", ["-archs", path])
+            if !archs.isEmpty { pairs.append(("Architectures", archs)) }
+            let sign = quickExec("/usr/bin/codesign", ["-dv", "--verbose=2", path])
+            let ents = quickExec("/usr/bin/codesign", ["-d", "--entitlements", ":-", path])
+            let deps = quickExec("/usr/bin/otool", ["-L", path])
+            details = "=== CODE SIGNATURE ===\n\(sign)\n\n=== LINKED DYLIBS ===\n\(deps)\n\n=== ENTITLEMENTS ===\n\(ents.isEmpty ? "(none)" : ents)"
+        } else if head.count >= 20 && head[0] == 0x7F && head[1] == 0x45 && head[2] == 0x4C && head[3] == 0x46 {
+            format = "ELF Binary (Linux/Android)"
+            let elfClass = head[4] == 2 ? "64-bit" : (head[4] == 1 ? "32-bit" : "Unknown")
+            let endian = head[5] == 1 ? "Little-Endian" : "Big-Endian"
+            let machine = UInt16(head[18]) | (UInt16(head[19]) << 8)
+            let isa: String = {
+                switch machine {
+                case 0xB7: return "AArch64 (ARM64)"
+                case 0x3E: return "x86_64"
+                case 0x28: return "ARM 32-bit"
+                case 0xF3: return "RISC-V"
+                default: return String(format: "0x%04X", machine)
+                }
+            }()
+            pairs.append(("ELF Class", elfClass))
+            pairs.append(("Endianness", endian))
+            pairs.append(("ISA", isa))
+            details = quickExec("/usr/bin/file", ["-b", path])
+        } else if magic4LE == 0xED26FF3A && head.count >= 28 {
+            format = "Android Sparse Image (simg)"
+            let blkSize = readUInt32LE(head, 12)
+            let totalBlks = readUInt32LE(head, 16)
+            let totalChunks = readUInt32LE(head, 20)
+            let rawBytes = UInt64(blkSize) * UInt64(totalBlks)
+            pairs.append(("Block Size", "\(blkSize) bytes"))
+            pairs.append(("Total Blocks", "\(totalBlks)"))
+            pairs.append(("Total Chunks", "\(totalChunks)"))
+            pairs.append(("Uncompressed Size", "\(rawBytes) bytes (\(rawBytes / (1024 * 1024)) MB)"))
+        } else if ascii8 == "ANDROID!" && head.count >= 44 {
+            format = "Android Boot Image (boot.img)"
+            let kernelSize = readUInt32LE(head, 8)
+            let ramdiskSize = readUInt32LE(head, 16)
+            let pageSize = readUInt32LE(head, 36)
+            let hdrVer = readUInt32LE(head, 40)
+            pairs.append(("Header Version", "v\(hdrVer)"))
+            pairs.append(("Kernel Size", "\(kernelSize) bytes"))
+            pairs.append(("Ramdisk Size", "\(ramdiskSize) bytes"))
+            pairs.append(("Page Size", "\(pageSize) bytes"))
+        } else if ascii4 == "AVB0" {
+            format = "Android Verified Boot (AVB0 VBMeta)"
+            let major = readUInt32BE(head, 4)
+            let minor = readUInt32BE(head, 8)
+            pairs.append(("AVB Version", "\(major).\(minor)"))
+        } else if ascii4 == "CrAU" && head.count >= 24 {
+            format = "Android A/B OTA Payload (payload.bin)"
+            let ver = readUInt64BE(head, 4)
+            let manifestSize = readUInt64BE(head, 12)
+            pairs.append(("Payload Format Version", "\(ver)"))
+            pairs.append(("Protobuf Manifest Size", "\(manifestSize) bytes"))
+        } else if head.count >= 4 && head[0] == 0x50 && head[1] == 0x4B && head[2] == 0x03 && head[3] == 0x04 {
+            let ext = url.pathExtension.lowercased()
+            format = ext == "ipsw" ? "Apple IPSW Firmware Archive" : (ext == "ipa" ? "iOS App Archive (IPA)" : (ext == "apk" ? "Android Package (APK)" : "ZIP / Firmware Archive"))
+            details = quickExec("/usr/bin/unzip", ["-l", path])
+        } else if ascii8 == "bplist00" {
+            format = "Apple Binary Property List (bplist00)"
+            details = quickExec("/usr/bin/plutil", ["-p", path])
+        } else if head.count >= 16 && String(decoding: head.prefix(15), as: UTF8.self) == "SQLite format 3" {
+            format = "SQLite 3 Database"
+            details = quickExec("/usr/bin/sqlite3", [path, ".tables"])
+        } else {
+            let fileDesc = quickExec("/usr/bin/file", ["-b", path])
+            if !fileDesc.isEmpty { format = fileDesc }
+        }
+
+        return BinaryInspectionResult(
+            path: path,
+            formatName: format,
+            fileSizeBytes: size,
+            fnv1a64: hashStr,
+            summaryPairs: pairs,
+            deepDetails: details,
+            hexDump: makeHexDump(head, maxBytes: 512)
+        )
+    }
+}
+
 final class ProcessControlBox: @unchecked Sendable {
     private let lock = NSLock()
     private var activeProcess: Process?
@@ -3746,6 +4019,16 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var activeDAGId: String = ""
     @Published var dagNodeStates: [String: ZpxDAGNodeRuntime] = [:]
     @Published var lastVaultBundlePath: String = ""
+    private let pluginStore = ZpxPluginStore()
+    @Published var showPluginsSheet: Bool = false
+    @Published var pluginPacks: [ZpxPluginPack] = []
+    @Published var selectedPluginActionId: String = ""
+    @Published var pluginParamValues: [String: String] = [:]
+
+    @Published var showWorkbenchSheet: Bool = false
+    @Published var workbenchPath: String = "/bin/ls"
+    @Published var workbenchResult: BinaryInspectionResult? = nil
+
 
 
 
@@ -3866,6 +4149,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         refreshConnectedDevices()
         reloadLedger()
         startUSBHotplugMonitor()
+        reloadPlugins()
         self.outputText = "ZeroPhoenix v2.0 Command Deck ready — \(allTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems · \(allCombos.count) Combo Pipelines · \(hostBinaries.count) live host binaries (Unrestricted Mode ON)."
     }
 
@@ -4477,6 +4761,86 @@ final class ZeroPhoenixRunner: ObservableObject {
             lastVaultBundlePath = dir.path
             outputText += "\n\n✓ Saved Evidence Vault bundle: \(dir.path)"
         }
+    }
+
+    func reloadPlugins() {
+        let packs = pluginStore.loadAllPacks()
+        self.pluginPacks = packs
+        if selectedPluginActionId.isEmpty, let first = packs.first?.actions.first {
+            selectPluginAction(first)
+        }
+    }
+
+    func openPluginsFolderInFinder() {
+        NSWorkspace.shared.open(pluginStore.pluginsDir)
+    }
+
+    func selectPluginAction(_ action: ZpxPluginAction) {
+        selectedPluginActionId = action.id
+        var vals: [String: String] = [:]
+        for p in action.params {
+            vals[p.name] = p.defaultValue
+        }
+        pluginParamValues = vals
+    }
+
+    func runSelectedPluginAction(_ action: ZpxPluginAction) {
+        var cmd = action.commandTemplate
+        for p in action.params {
+            let raw = pluginParamValues[p.name] ?? p.defaultValue
+            let escaped = raw.replacingOccurrences(of: #"""#, with: #"\""#)
+            cmd = cmd.replacingOccurrences(of: "${\(p.name)}", with: escaped)
+        }
+        showPluginsSheet = false
+        runInstantCommand(cmd)
+    }
+
+    func browsePluginFileParam(_ paramName: String) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url {
+            pluginParamValues[paramName] = url.path
+        }
+    }
+
+    func browseWorkbenchFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        if panel.runModal() == .OK, let url = panel.url {
+            workbenchPath = url.path
+            inspectWorkbenchFile()
+        }
+    }
+
+    func inspectWorkbenchFile() {
+        let target = workbenchPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !target.isEmpty else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let res = BinaryWorkbenchInspector.inspect(path: target)
+            DispatchQueue.main.async {
+                self.workbenchResult = res
+            }
+        }
+    }
+
+    func sendWorkbenchReportToConsole() {
+        guard let r = workbenchResult else { return }
+        var text = "=== BINARY & FIRMWARE WORKBENCH ===\n"
+        text += "Format: \(r.formatName)\n"
+        text += "Path: \(r.path)\n"
+        for (k, v) in r.summaryPairs {
+            text += "\(k): \(v)\n"
+        }
+        if !r.deepDetails.isEmpty {
+            text += "\n\(r.deepDetails)\n"
+        }
+        text += "\n=== HEX HEADER (FIRST 512 BYTES) ===\n\(r.hexDump)\n"
+        if !outputText.isEmpty { previousOutputText = outputText }
+        outputText = text
+        outputViewMode = .raw
+        showWorkbenchSheet = false
     }
 
     func runDAGWorkflow(_ workflow: ZpxDAGWorkflowSpec) {
@@ -5207,6 +5571,284 @@ final class ZeroPhoenixRunner: ObservableObject {
                     self.isRunning = false
                 }
             }
+        }
+    }
+}
+
+struct PluginsSheetView: View {
+    @ObservedObject var runner: ZeroPhoenixRunner
+    @Environment(\.dismiss) private var dismiss
+
+    private var allActions: [ZpxPluginAction] {
+        runner.pluginPacks.flatMap { $0.actions }
+    }
+
+    private var currentAction: ZpxPluginAction? {
+        allActions.first(where: { $0.id == runner.selectedPluginActionId }) ?? allActions.first
+    }
+
+    var body: some View {
+        let t = runner.theme
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("JSON Schema Plugin SDK (\(runner.pluginPacks.count) pack(s) · \(allActions.count) typed actions)")
+                        .font(.title3.bold())
+                        .foregroundStyle(t.textPrimary)
+                    Text("Drop .json packs into Application Support/ZeroPhoenix/plugins/ — auto-generates typed forms")
+                        .font(.caption)
+                        .foregroundStyle(t.textSecondary)
+                }
+                Spacer()
+                Button("Open Folder") { runner.openPluginsFolderInFinder() }
+                Button("Reload") { runner.reloadPlugins() }
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(t.accent)
+            }
+
+            HStack(spacing: 12) {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(allActions) { act in
+                            let selected = act.id == currentAction?.id
+                            Button {
+                                runner.selectPluginAction(act)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack {
+                                        Text(act.plane.uppercased())
+                                            .font(.system(size: 8.5, weight: .black, design: .monospaced))
+                                            .padding(.horizontal, 5).padding(.vertical, 1)
+                                            .background((act.plane == "mobile" ? t.accent : t.accentSecondary).opacity(0.2))
+                                            .foregroundStyle(act.plane == "mobile" ? t.accent : t.accentSecondary)
+                                            .cornerRadius(3)
+                                        Text(act.title)
+                                            .font(.system(size: 12, weight: .bold))
+                                            .foregroundStyle(t.textPrimary)
+                                        Spacer()
+                                    }
+                                    Text(act.summary)
+                                        .font(.system(size: 10.5))
+                                        .foregroundStyle(t.textSecondary)
+                                        .lineLimit(2)
+                                }
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(selected ? t.bgElevated : t.bgSurface)
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(selected ? t.accent : t.border, lineWidth: 1))
+                                .cornerRadius(8)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .frame(width: 300)
+
+                if let act = currentAction {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(act.title)
+                            .font(.headline)
+                            .foregroundStyle(t.textPrimary)
+                        Text(act.summary)
+                            .font(.caption)
+                            .foregroundStyle(t.textSecondary)
+
+                        Divider()
+
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(act.params) { param in
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(param.label)
+                                            .font(.system(size: 11, weight: .bold))
+                                            .foregroundStyle(t.textSecondary)
+                                        if param.type == "bool" {
+                                            Toggle(isOn: Binding(
+                                                get: { (runner.pluginParamValues[param.name] ?? param.defaultValue) == "true" },
+                                                set: { runner.pluginParamValues[param.name] = $0 ? "true" : "false" }
+                                            )) {
+                                                Text(param.name)
+                                                    .font(.system(size: 11, design: .monospaced))
+                                            }
+                                        } else if param.type == "enum", let opts = param.options, !opts.isEmpty {
+                                            Picker(param.label, selection: Binding(
+                                                get: { runner.pluginParamValues[param.name] ?? param.defaultValue },
+                                                set: { runner.pluginParamValues[param.name] = $0 }
+                                            )) {
+                                                ForEach(opts, id: \.self) { opt in
+                                                    Text(opt.isEmpty ? "(none)" : opt).tag(opt)
+                                                }
+                                            }
+                                            .labelsHidden()
+                                        } else if param.type == "file" {
+                                            HStack {
+                                                TextField(param.defaultValue, text: Binding(
+                                                    get: { runner.pluginParamValues[param.name] ?? param.defaultValue },
+                                                    set: { runner.pluginParamValues[param.name] = $0 }
+                                                ))
+                                                .textFieldStyle(.roundedBorder)
+                                                .font(.system(size: 11.5, design: .monospaced))
+                                                Button("Browse…") { runner.browsePluginFileParam(param.name) }
+                                            }
+                                        } else {
+                                            TextField(param.defaultValue, text: Binding(
+                                                get: { runner.pluginParamValues[param.name] ?? param.defaultValue },
+                                                set: { runner.pluginParamValues[param.name] = $0 }
+                                            ))
+                                            .textFieldStyle(.roundedBorder)
+                                            .font(.system(size: 11.5, design: .monospaced))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Spacer()
+
+                        HStack {
+                            Spacer()
+                            Button {
+                                runner.runSelectedPluginAction(act)
+                            } label: {
+                                Label("Run Typed Action", systemImage: "play.fill")
+                                    .font(.system(size: 12, weight: .bold))
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(t.accent)
+                            .disabled(runner.isRunning)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background(t.bgSurface)
+                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.border, lineWidth: 1))
+                    .cornerRadius(10)
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 860, height: 560)
+        .background(t.bgCanvas)
+        .preferredColorScheme(t.colorScheme)
+    }
+}
+
+struct BinaryWorkbenchSheetView: View {
+    @ObservedObject var runner: ZeroPhoenixRunner
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let t = runner.theme
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("v5.0 Binary & Firmware Workbench")
+                        .font(.title3.bold())
+                        .foregroundStyle(t.textPrimary)
+                    Text("Inspect Mach-O, ELF, IPSW/IPA/APK, Android Sparse (simg), BootImg, AVB0, OTA CrAU, bplist, SQLite & Hex")
+                        .font(.caption)
+                        .foregroundStyle(t.textSecondary)
+                }
+                Spacer()
+                if runner.workbenchResult != nil {
+                    Button("Send to Console") { runner.sendWorkbenchReportToConsole() }
+                }
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(t.accent)
+            }
+
+            HStack(spacing: 8) {
+                TextField("Absolute path to binary, firmware, IPSW, boot.img, payload.bin…", text: $runner.workbenchPath)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11.5, design: .monospaced))
+                    .onSubmit { runner.inspectWorkbenchFile() }
+                Button("Browse…") { runner.browseWorkbenchFile() }
+                Button("Inspect") { runner.inspectWorkbenchFile() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(t.accentSecondary)
+            }
+
+            if let res = runner.workbenchResult {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(res.formatName)
+                            .font(.system(size: 13, weight: .black, design: .monospaced))
+                            .foregroundStyle(t.accent)
+                        Spacer()
+                        Text("\(res.fileSizeBytes) bytes · #\(res.fnv1a64)")
+                            .font(.system(size: 10.5, design: .monospaced))
+                            .foregroundStyle(t.textSecondary)
+                    }
+
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 10) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                ForEach(Array(res.summaryPairs.enumerated()), id: \.offset) { _, pair in
+                                    HStack(alignment: .top, spacing: 10) {
+                                        Text(pair.0)
+                                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                            .foregroundStyle(t.accentSecondary)
+                                            .frame(width: 170, alignment: .leading)
+                                        Text(pair.1)
+                                            .font(.system(size: 11, design: .monospaced))
+                                            .foregroundStyle(t.textPrimary)
+                                            .textSelection(.enabled)
+                                    }
+                                }
+                            }
+                            .padding(8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(t.bgSurface)
+                            .cornerRadius(8)
+
+                            if !res.deepDetails.isEmpty {
+                                Text("DEEP ANALYSIS (SIGNATURES / DYLIBS / ENTRIES)")
+                                    .font(.system(size: 10, weight: .black, design: .monospaced))
+                                    .foregroundStyle(t.textSecondary)
+                                Text(res.deepDetails)
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(t.textPrimary)
+                                    .textSelection(.enabled)
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(t.bgConsole)
+                                    .cornerRadius(8)
+                            }
+
+                            Text("HEX HEADER (FIRST 512 BYTES)")
+                                .font(.system(size: 10, weight: .black, design: .monospaced))
+                                .foregroundStyle(t.textSecondary)
+                            Text(res.hexDump)
+                                .font(.system(size: 10.5, design: .monospaced))
+                                .foregroundStyle(Color(red: 0.85, green: 0.94, blue: 0.98))
+                                .textSelection(.enabled)
+                                .padding(8)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(t.bgConsole)
+                                .cornerRadius(8)
+                        }
+                    }
+                }
+            } else {
+                VStack(spacing: 8) {
+                    Image(systemName: "doc.viewfinder")
+                        .font(.system(size: 30))
+                        .foregroundStyle(t.textSecondary)
+                    Text("Pick any binary or firmware image and click Inspect.")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(t.textSecondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .padding(16)
+        .frame(width: 900, height: 640)
+        .background(t.bgCanvas)
+        .preferredColorScheme(t.colorScheme)
+        .onAppear {
+            if runner.workbenchResult == nil { runner.inspectWorkbenchFile() }
         }
     }
 }
@@ -6772,7 +7414,14 @@ struct ContentView: View {
                     }
 
                     Spacer()
-                    Button("DAGs") { runner.showDAGSheet = true }
+                    Button("Bin") { runner.showWorkbenchSheet = true }
+                        .font(.caption)
+                    Button("Plugins") {
+                        runner.reloadPlugins()
+                        runner.showPluginsSheet = true
+                    }
+                    .font(.caption)
+                                        Button("DAGs") { runner.showDAGSheet = true }
                         .font(.caption)
                     Button("Vault") { runner.saveCurrentOutputToVault() }
                         .font(.caption)
@@ -6950,6 +7599,12 @@ struct ContentView: View {
         .sheet(isPresented: $runner.showDAGSheet) {
             DAGWorkflowsSheetView(runner: runner)
         }
+        .sheet(isPresented: $runner.showPluginsSheet) {
+            PluginsSheetView(runner: runner)
+        }
+        .sheet(isPresented: $runner.showWorkbenchSheet) {
+            BinaryWorkbenchSheetView(runner: runner)
+        }
     }
 }
 
@@ -6997,6 +7652,13 @@ struct ZeroPhoenixApp: App {
                 Button("DAG Workflows & Fleet Fan-Out…") { runner.showDAGSheet = true }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
                 Button("Open Evidence Vault in Finder") { runner.revealVaultInFinder() }
+                Button("Typed Plugins SDK…") {
+                    runner.reloadPlugins()
+                    runner.showPluginsSheet = true
+                }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("Binary & Firmware Workbench…") { runner.showWorkbenchSheet = true }
+                    .keyboardShortcut("w", modifiers: [.command, .shift])
                 Button("Paths & AI Settings…") { runner.showSettingsSheet = true }
                     .keyboardShortcut(",", modifiers: .command)
                 Divider()
