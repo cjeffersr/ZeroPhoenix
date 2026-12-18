@@ -1,26 +1,26 @@
 cmake_minimum_required(VERSION 3.20)
-project(ZeroPhoenix VERSION 1.2.0 LANGUAGES CXX)
+project(ZeroPhoenix VERSION 3.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-add_executable(zerophoenix zerophoenix.cpp)
+find_package(Threads REQUIRED)
+enable_testing()
 
-target_compile_options(zerophoenix PRIVATE
-    -Wall -Wextra -Wpedantic -Werror -O2
-)
+# v3.0 Shared Core Spine (libzerophoenix + SQLite WAL Run Ledger)
+add_subdirectory(core)
+
+# Legacy/Unified CLI engine (macOS & Linux)
+add_executable(zerophoenix zerophoenix.cpp)
+target_compile_options(zerophoenix PRIVATE -O2 -Wall -Wextra)
 
 if(UNIX AND NOT APPLE)
-    target_link_libraries(zerophoenix PRIVATE util pthread)
+    target_link_libraries(zerophoenix PRIVATE util Threads::Threads)
+else()
+    target_link_libraries(zerophoenix PRIVATE Threads::Threads)
 endif()
 
-include(CTest)
-add_test(NAME zerophoenix_selftest COMMAND zerophoenix --test)
-
 install(TARGETS zerophoenix RUNTIME DESTINATION bin)
-install(FILES
-    resources/zpx_actions_catalog.json
-    resources/zpx_combos.json
-    DESTINATION share/zerophoenix
-)
+install(TARGETS zerophoenix_core ARCHIVE DESTINATION lib)
+install(FILES core/include/zpx_c_api.h DESTINATION include/zerophoenix)

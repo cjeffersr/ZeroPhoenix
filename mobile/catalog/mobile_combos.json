@@ -1,0 +1,495 @@
+[
+  {
+    "id": "combo.ios_full_audit",
+    "title": "iOS Full Device Deep Audit",
+    "category": "Apple iOS & Activation",
+    "summary": "Runs UDID detection, pairing validation, full device info, activation state, battery telemetry, and disk usage in one chain.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Detect USB & Wi-Fi UDIDs",
+        "command": "idevice_id -l && idevice_id -n"
+      },
+      {
+        "title": "Validate Lockdown Pairing",
+        "command": "idevicepair validate"
+      },
+      {
+        "title": "Device Identity & OS Build",
+        "command": "ideviceinfo | grep -E 'DeviceName|ProductType|ProductVersion|BuildVersion|SerialNumber|UniqueChipID|ActivationState|WiFiAddress'"
+      },
+      {
+        "title": "Activation State",
+        "command": "ideviceactivation state"
+      },
+      {
+        "title": "Battery Domain",
+        "command": "ideviceinfo -q com.apple.mobile.battery"
+      },
+      {
+        "title": "Storage / Disk Usage Domain",
+        "command": "ideviceinfo -q com.apple.disk_usage"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_security_mdm",
+    "title": "iOS MDM, Restrictions & Provisioning Audit",
+    "category": "iOS Deep Service & Lockdown",
+    "summary": "Audits supervision/MDM chaperone state, restrictions, Find My state, Developer Mode, and installed provisioning profiles.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "MDM / Chaperone State",
+        "command": "ideviceinfo -q com.apple.mobile.chaperone"
+      },
+      {
+        "title": "Restrictions Domain",
+        "command": "ideviceinfo -q com.apple.mobile.restriction"
+      },
+      {
+        "title": "Find My State",
+        "command": "ideviceinfo -q com.apple.fmip"
+      },
+      {
+        "title": "Developer Mode Status",
+        "command": "idevicedevmodectl list"
+      },
+      {
+        "title": "Provisioning Profiles",
+        "command": "ideviceprovision list"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_baseband_sim",
+    "title": "iOS Cellular, Baseband & SIM Triage",
+    "category": "iOS Deep Service & Lockdown",
+    "summary": "Reads baseband version, cert ID, status, SIM tray/card state, IMEI, ICCID, and carrier bundle metadata.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Baseband & Modem Keys",
+        "command": "for k in BasebandVersion BasebandStatus BasebandCertId BasebandChipID; do printf '%s: ' \"$k\"; ideviceinfo -k \"$k\"; done"
+      },
+      {
+        "title": "SIM & IMEI Keys",
+        "command": "for k in SIMStatus SIMTrayStatus InternationalMobileEquipmentIdentity IntegratedCircuitCardIdentity PhoneNumber; do printf '%s: ' \"$k\"; ideviceinfo -k \"$k\"; done"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_apps_crashes",
+    "title": "iOS Installed Apps + Crash Log Sweep",
+    "category": "Apple iOS & Activation",
+    "summary": "Lists user-installed apps, mounted developer images, and available crash reports.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "User Installed Apps",
+        "command": "ideviceinstaller list --user"
+      },
+      {
+        "title": "Mounted Developer Images",
+        "command": "ideviceimagemounter list"
+      },
+      {
+        "title": "Crash Report Listing",
+        "command": "mkdir -p /tmp/zpx_ios_crashes && idevicecrashreport -l /tmp/zpx_ios_crashes"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_full_triage",
+    "title": "Android Full ADB + Hardware + Security Triage",
+    "category": "Android Deep ADB & System",
+    "summary": "Checks ADB transport, device props, verified boot/AVB state, battery, storage, thermal, and 3rd-party apps.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "ADB Devices",
+        "command": "adb devices -l"
+      },
+      {
+        "title": "Hardware & Build Props",
+        "command": "adb shell 'for p in ro.product.manufacturer ro.product.model ro.product.device ro.build.version.release ro.build.version.security_patch ro.boot.verifiedbootstate ro.boot.flash.locked ro.boot.slot_suffix; do echo \"$p=$(getprop $p)\"; done'"
+      },
+      {
+        "title": "Battery & Thermal",
+        "command": "adb shell dumpsys battery | head -n 30"
+      },
+      {
+        "title": "Storage Utilization",
+        "command": "adb shell df -h"
+      },
+      {
+        "title": "3rd-Party Packages",
+        "command": "adb shell pm list packages -3 | head -n 50"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_fastboot_slots",
+    "title": "Android Fastboot & A/B Slot Full Audit",
+    "category": "Factory & Recovery",
+    "summary": "Queries fastboot device list, active/inactive A/B slot health, bootloader unlock state, and super partition metadata.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Fastboot Devices",
+        "command": "/usr/bin/timeout 5 fastboot devices -l"
+      },
+      {
+        "title": "Bootloader & Unlock State",
+        "command": "for v in product serialno version-bootloader unlocked secure current-slot slot-count is-userspace; do /usr/bin/timeout 3 fastboot getvar \"$v\" 2>&1; done"
+      },
+      {
+        "title": "A/B Slot Health",
+        "command": "for v in slot-successful:a slot-successful:b slot-unbootable:a slot-unbootable:b slot-retry-count:a slot-retry-count:b; do /usr/bin/timeout 3 fastboot getvar \"$v\" 2>&1; done"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_net_sockets",
+    "title": "Android Network, Wi-Fi & Open Sockets Audit",
+    "category": "Android Deep ADB & System",
+    "summary": "Dumps Android interfaces, routing table, active sockets, and Wi-Fi status.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "IP Interfaces",
+        "command": "adb shell ip addr"
+      },
+      {
+        "title": "Routing Table",
+        "command": "adb shell ip route"
+      },
+      {
+        "title": "Listening Sockets",
+        "command": "adb shell 'netstat -tulnp 2>/dev/null || ss -tuln'"
+      },
+      {
+        "title": "Wi-Fi Service Status",
+        "command": "adb shell cmd wifi status | head -n 40"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_crash_logcat",
+    "title": "Android Crash, ANR & Kernel dmesg Sweep",
+    "category": "Android Deep ADB & System",
+    "summary": "Collects crash logcat buffer, recent system logcat, and kernel dmesg tail.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Crash Buffer",
+        "command": "adb logcat -b crash -d -t 80"
+      },
+      {
+        "title": "Recent System Logcat",
+        "command": "adb logcat -d -t 80"
+      },
+      {
+        "title": "Kernel dmesg Tail",
+        "command": "adb shell dmesg | tail -n 50"
+      }
+    ]
+  },
+  {
+    "id": "combo.omnirescue_full_probe",
+    "title": "OmniRescue + USB + ADB + Fastboot Hardware Probe",
+    "category": "OmniDiag & Rescue",
+    "summary": "Sweeps macOS USB bus, runs OmniRescue probe, checks ADB/Fastboot, and checks iOS UDIDs simultaneously.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "USB Bus Overview",
+        "command": "system_profiler SPUSBDataType | grep -E ':$|Product ID|Vendor ID|Serial Number|Speed' | head -n 80"
+      },
+      {
+        "title": "OmniRescue Probe",
+        "command": "/Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/omnirescue --help | head -n 30"
+      },
+      {
+        "title": "ADB Devices",
+        "command": "adb devices -l"
+      },
+      {
+        "title": "Fastboot Devices",
+        "command": "/usr/bin/timeout 5 fastboot devices -l"
+      },
+      {
+        "title": "iOS USB Devices",
+        "command": "idevice_id -l || true"
+      }
+    ]
+  },
+  {
+    "id": "combo.usb_dfu_serial_sweep",
+    "title": "USB, DFU, Recovery, Serial & Power Sweep",
+    "category": "DFU, IOKit & Serial",
+    "summary": "Inspects USB tree, DFU/Recovery devices, USB power draw, /dev/cu.* serial ports, and usbmuxd daemon.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "DFU / Recovery Detection",
+        "command": "ioreg -p IOUSB -w 0 | grep -iE 'DFU|Recovery|Restore|Apple Mobile Device' || echo 'No DFU/Recovery device detected'"
+      },
+      {
+        "title": "USB VID:PID Inventory",
+        "command": "ioreg -p IOUSB -l -w 0 | grep -E 'USB Product Name|idVendor|idProduct'"
+      },
+      {
+        "title": "USB Port Power Budget",
+        "command": "ioreg -p IOUSB -l -w 0 | grep -E 'USB Product Name|Current Available|Current Required'"
+      },
+      {
+        "title": "Serial / UART Endpoints",
+        "command": "ls -la /dev/cu.*"
+      },
+      {
+        "title": "usbmuxd Status",
+        "command": "ps aux | grep -i usbmuxd | grep -v grep && ls -la /var/run/usbmuxd"
+      }
+    ]
+  },
+  {
+    "id": "combo.forensics_quick_ir",
+    "title": "macOS Rapid Incident Response (IR) Triage",
+    "category": "Forensics & MVT",
+    "summary": "Captures active users, listening sockets, LaunchAgents/Daemons, recent TCC/error unified logs, /etc/hosts, and recent crashes.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Active Sessions & Users",
+        "command": "who && last -n 8"
+      },
+      {
+        "title": "Listening Ports & Established",
+        "command": "lsof -nP -iTCP -sTCP:LISTEN && echo '--- ESTABLISHED ---' && lsof -nP -iTCP -sTCP:ESTABLISHED | head -n 25"
+      },
+      {
+        "title": "Persistence Locations",
+        "command": "for d in ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons; do [[ -d \"$d\" ]] && echo \"=== $d ===\" && ls -la \"$d\"; done"
+      },
+      {
+        "title": "Hosts & Recent Crashes",
+        "command": "cat /etc/hosts && echo '--- CRASHES ---' && ls -lt ~/Library/Logs/DiagnosticReports | head -n 12"
+      },
+      {
+        "title": "Recent Unified Log Errors (3m)",
+        "command": "log show --last 3m --predicate 'messageType == error' --style compact | tail -n 35"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_quick_id",
+    "title": "iOS Quick Identity & Battery",
+    "category": "Apple iOS & Activation",
+    "summary": "Fast 3-step check of UDID, model/version, and battery percentage.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "UDID",
+        "command": "idevice_id -l"
+      },
+      {
+        "title": "Model & iOS",
+        "command": "ideviceinfo | grep -E 'DeviceName|ProductType|ProductVersion|BuildVersion'"
+      },
+      {
+        "title": "Battery",
+        "command": "ideviceinfo -q com.apple.mobile.battery | grep -E 'BatteryCurrentCapacity|BatteryIsCharging|ExternalConnected'"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_pair_refresh",
+    "title": "iOS Pairing Validate & Trust Check",
+    "category": "Apple iOS & Activation",
+    "summary": "Validates trust, checks HostID/SystemBUID, and lists paired records.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Validate",
+        "command": "idevicepair validate"
+      },
+      {
+        "title": "HostID & BUID",
+        "command": "idevicepair hostid && idevicepair systembuid"
+      },
+      {
+        "title": "All Records",
+        "command": "idevicepair list"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_dev_ready",
+    "title": "iOS Developer Readiness Check",
+    "category": "iOS Deep Service & Lockdown",
+    "summary": "Checks Developer Mode, mounted DDI, provisioning profiles, and CoreDevice visibility.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Dev Mode",
+        "command": "idevicedevmodectl list"
+      },
+      {
+        "title": "Mounted DDI",
+        "command": "ideviceimagemounter list"
+      },
+      {
+        "title": "Profiles",
+        "command": "ideviceprovision list"
+      },
+      {
+        "title": "devicectl",
+        "command": "xcrun devicectl list devices 2>&1 || true"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_quick_id",
+    "title": "Android Quick Identity & Battery",
+    "category": "Android Deep ADB & System",
+    "summary": "Fast check of ADB device, model/Android version, and battery.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Devices",
+        "command": "adb devices -l"
+      },
+      {
+        "title": "Model & Version",
+        "command": "adb shell 'echo $(getprop ro.product.manufacturer) $(getprop ro.product.model) Android $(getprop ro.build.version.release) API $(getprop ro.build.version.sdk)'"
+      },
+      {
+        "title": "Battery",
+        "command": "adb shell dumpsys battery | grep -E 'level|status|powered|temperature'"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_perf_snap",
+    "title": "Android CPU, RAM & GPU Snapshot",
+    "category": "Android Deep ADB & System",
+    "summary": "Captures Android top CPU, meminfo summary, and thermal state.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Top CPU",
+        "command": "adb shell top -n 1 -b | head -n 25"
+      },
+      {
+        "title": "Memory",
+        "command": "adb shell dumpsys meminfo | head -n 35"
+      },
+      {
+        "title": "Thermal",
+        "command": "adb shell dumpsys thermalservice | head -n 30"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_wireless_setup",
+    "title": "Android Enable Wireless ADB + Show IP",
+    "category": "Android Deep ADB & System",
+    "summary": "Enables TCP/IP 5555 on USB device and prints its Wi-Fi IP to connect.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Enable TCP/IP 5555",
+        "command": "adb tcpip 5555"
+      },
+      {
+        "title": "Device Wi-Fi IP",
+        "command": "adb shell ip -f inet addr show wlan0"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_sec_audit",
+    "title": "Android Security, AVB & Encryption Audit",
+    "category": "Android Deep ADB & System",
+    "summary": "Checks verified boot, bootloader lock, encryption, SELinux, and patch level.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "AVB & Crypto Props",
+        "command": "adb shell 'for p in ro.boot.verifiedbootstate ro.boot.flash.locked ro.boot.vbmeta.device_state ro.crypto.state ro.crypto.type ro.build.version.security_patch ro.debuggable; do echo \"$p=$(getprop $p)\"; done'"
+      },
+      {
+        "title": "SELinux Mode",
+        "command": "adb shell getenforce"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_storage_cleanup",
+    "title": "Android Storage Audit & Safe Cache Trim",
+    "category": "Android Deep ADB & System",
+    "summary": "Inspects partition usage and trims 512MB of temporary app caches.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Before df -h",
+        "command": "adb shell df -h"
+      },
+      {
+        "title": "Trim Caches",
+        "command": "adb shell pm trim-caches 512M"
+      },
+      {
+        "title": "After df -h",
+        "command": "adb shell df -h"
+      }
+    ]
+  },
+  {
+    "id": "combo.usb_apple_android_all",
+    "title": "Connected Apple + Android + Serial Unified Inventory",
+    "category": "USB & Hardware Bus",
+    "summary": "Single-click sweep of every connected mobile and hardware device across all transports.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "USB Hardware",
+        "command": "system_profiler SPUSBDataType | grep -E ':$|Product ID|Vendor ID|Serial Number' | head -n 60"
+      },
+      {
+        "title": "iOS UDIDs",
+        "command": "idevice_id -l || true"
+      },
+      {
+        "title": "ADB Devices",
+        "command": "adb devices -l || true"
+      },
+      {
+        "title": "Fastboot Devices",
+        "command": "/usr/bin/timeout 5 fastboot devices -l || true"
+      },
+      {
+        "title": "Serial /dev/cu.*",
+        "command": "ls -la /dev/cu.*"
+      }
+    ]
+  },
+  {
+    "id": "combo.forensics_tcc_quarantine",
+    "title": "TCC Privacy Logs + Quarantine Download Audit",
+    "category": "Forensics & MVT",
+    "summary": "Inspects recent macOS TCC permission events and the 15 newest quarantined downloads.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Recent TCC Logs (10m)",
+        "command": "log show --last 10m --predicate 'subsystem == \"com.apple.TCC\"' --style compact | tail -n 50"
+      },
+      {
+        "title": "Recent Quarantined Downloads",
+        "command": "sqlite3 ~/Library/Preferences/com.apple.LaunchServices.QuarantineEventsV2 'SELECT datetime(LSQuarantineTimeStamp + 978307200, \"unixepoch\", \"localtime\"), LSQuarantineAgentName, LSQuarantineOriginURLString FROM LSQuarantineEvent ORDER BY LSQuarantineTimeStamp DESC LIMIT 15;' 2>&1 || true"
+      }
+    ]
+  }
+]

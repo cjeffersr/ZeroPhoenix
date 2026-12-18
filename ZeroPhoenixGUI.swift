@@ -2,6 +2,20 @@ import AppKit
 import Foundation
 import SwiftUI
 
+enum ZpxWorkspacePlane: String, CaseIterable, Identifiable, Sendable {
+    case all = "All"
+    case mobile = "Mobile"
+    case software = "Software"
+    var id: String { rawValue }
+    var icon: String {
+        switch self {
+        case .all: return "square.grid.2x2.fill"
+        case .mobile: return "iphone.gen3"
+        case .software: return "terminal.fill"
+        }
+    }
+}
+
 enum ZpxCategory: String, CaseIterable, Identifiable {
     case ai = "AI Assist"
     case cpg = "Code & Graph"
@@ -37,6 +51,19 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
     case system = "Audit & Telemetry"
 
     var id: String { rawValue }
+
+    var plane: ZpxWorkspacePlane {
+        switch self {
+        case .ios, .iosDeep, .factory, .androidDeep, .omni, .usb, .forensics, .dfuBootrom:
+            return .mobile
+        default:
+            return .software
+        }
+    }
+
+    func matches(_ filter: ZpxWorkspacePlane) -> Bool {
+        filter == .all || plane == filter
+    }
 
     var icon: String {
         switch self {
@@ -2985,6 +3012,7 @@ final class ZeroPhoenixRunner: ObservableObject {
     var theme: ZpxTheme { ZpxTheme.forId(themeId) }
 
     @Published var searchQuery: String = ""
+    @Published var activePlane: ZpxWorkspacePlane = .all
     @Published var selectedCategory: ZpxCategory = .factory
     @Published var selectedTool: ZpxToolSpec = kZpxTools.first(where: { $0.id == "factory.ios_diag_all" }) ?? kZpxTools[0]
     @Published var arg1: String = "diagnostics_all"
@@ -3325,6 +3353,15 @@ final class ZeroPhoenixRunner: ObservableObject {
         activeTargetDeviceId = ""
         if !prev.isEmpty && arg2 == prev {
             arg2 = ""
+        }
+    }
+
+    func setWorkspacePlane(_ plane: ZpxWorkspacePlane) {
+        activePlane = plane
+        if !selectedCategory.matches(plane) {
+            if let first = ZpxCategory.allCases.first(where: { $0.matches(plane) }) {
+                selectCategory(first)
+            }
         }
     }
 
@@ -4433,9 +4470,10 @@ struct ContentView: View {
     @ObservedObject var runner: ZeroPhoenixRunner
 
     var filteredTools: [ZpxToolSpec] {
+        let planeTools = runner.allTools.filter { $0.category.matches(runner.activePlane) }
         let base = runner.favoritesOnly
-            ? runner.allTools.filter { runner.favoriteToolIds.contains($0.id) }
-            : runner.allTools
+            ? planeTools.filter { runner.favoriteToolIds.contains($0.id) }
+            : planeTools
         let q = runner.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if q.isEmpty {
             return runner.favoritesOnly ? base : base.filter { $0.category == runner.selectedCategory }
@@ -4492,9 +4530,38 @@ struct ContentView: View {
 
                 Rectangle().fill(t.border).frame(height: 1)
 
+                // v3.0 Workspace Plane Switcher (All | Mobile | Software)
+                HStack(spacing: 4) {
+                    ForEach(ZpxWorkspacePlane.allCases) { plane in
+                        let isActive = runner.activePlane == plane
+                        Button {
+                            runner.setWorkspacePlane(plane)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: plane.icon)
+                                    .font(.system(size: 10, weight: .bold))
+                                Text(plane.rawValue)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 5)
+                            .background(isActive ? t.accent : t.bgSurface)
+                            .foregroundStyle(isActive ? Color.black : t.textSecondary)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(isActive ? t.accent : t.border, lineWidth: 1))
+                            .cornerRadius(6)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 7)
+                .background(t.bgElevated.opacity(0.35))
+
+                Rectangle().fill(t.border).frame(height: 1)
+
                 ScrollView {
                     LazyVStack(spacing: 3) {
-                        ForEach(ZpxCategory.allCases) { category in
+                        ForEach(ZpxCategory.allCases.filter { $0.matches(runner.activePlane) }) { category in
                             let isSelected = runner.selectedCategory == category && runner.searchQuery.isEmpty
                             let count = runner.allTools.filter { $0.category == category }.count
                             Button {
@@ -4921,7 +4988,8 @@ struct ContentView: View {
                     }
                 }
 
-                // Clickable Multi-Device Target Pills
+                // Clickable Multi-Device Target Pills (shown in All & Mobile planes)
+                if runner.activePlane != .software {
                 HStack(spacing: 8) {
                     Text("TARGETS")
                         .font(.system(size: 9, weight: .black, design: .monospaced))
@@ -4994,6 +5062,7 @@ struct ContentView: View {
                     }
                     .buttonStyle(.plain)
                     .help("Rescan USB iOS & Android devices")
+                }
                 }
 
                 // Styled Item -> Action -> Outcome Card
