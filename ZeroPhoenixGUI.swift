@@ -1393,27 +1393,27 @@ let kZpxTools: [ZpxToolSpec] = [
     ZpxToolSpec(
         id: "iosdeep.apps_all", category: .iosDeep, backend: .shell, title: "iOS Service: List All Apps (System + User)",
         toolName: "ideviceinstaller -l",
-        actionFlow: "Executes ideviceinstaller -l -o list_all",
+        actionFlow: "Executes ideviceinstaller list --all",
         expectedOutcome: "Lists every system and user iOS app bundle ID and version",
         prereqs: "Requires ideviceinstaller + paired iOS device",
-        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller -l -o list_all",
-        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller -l -o list_all", defaultArg2: "", pickerMode: .none),
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller list --all",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller list --all", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
         id: "iosdeep.ipa_install", category: .iosDeep, backend: .shell, title: "iOS Service: Install IPA Package",
         toolName: "ideviceinstaller -i",
-        actionFlow: "Executes ideviceinstaller -i <path.ipa>",
+        actionFlow: "Executes ideviceinstaller install <path.ipa>",
         expectedOutcome: "Installs signed IPA package onto connected iOS device",
         prereqs: "Requires signed .ipa + ideviceinstaller",
-        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller -i /path/to/app.ipa",
-        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller -i ", defaultArg2: "", pickerMode: .none),
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller install /path/to/app.ipa",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller install ", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
         id: "iosdeep.ipa_uninstall", category: .iosDeep, backend: .shell, title: "iOS Service: Uninstall App by Bundle ID",
         toolName: "ideviceinstaller -U",
-        actionFlow: "Executes ideviceinstaller -U <bundle_id>",
+        actionFlow: "Executes ideviceinstaller uninstall <bundle_id>",
         expectedOutcome: "Uninstalls target app from connected iOS device",
         prereqs: "Requires ideviceinstaller + paired iOS device",
-        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller -U com.example.app",
-        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller -U ", defaultArg2: "", pickerMode: .none),
+        arg1Label: "Shell Command", arg1Placeholder: "ideviceinstaller uninstall com.example.app",
+        arg2Label: nil, arg2Placeholder: nil, defaultArg1: "ideviceinstaller uninstall ", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
         id: "iosdeep.location", category: .iosDeep, backend: .shell, title: "iOS Service: Simulate or Reset GPS Location",
         toolName: "idevicesetlocation",
@@ -2971,14 +2971,14 @@ final class ZeroPhoenixRunner: ObservableObject {
 
         let desktopPT = home.appendingPathComponent("Desktop/platform-tools").path
         let downloadsPT = home.appendingPathComponent("Downloads/platform-tools").path
-        if fm.isExecutableFile(atPath: "\(desktopPT)/adb") {
+        if fm.isExecutableFile(atPath: "/opt/homebrew/bin/adb") {
+            self.platformToolsDir = "/opt/homebrew/bin"
+        } else if fm.isExecutableFile(atPath: "\(desktopPT)/adb") {
             self.platformToolsDir = desktopPT
         } else if fm.isExecutableFile(atPath: "\(downloadsPT)/adb") {
             self.platformToolsDir = downloadsPT
-        } else if fm.isExecutableFile(atPath: "/opt/homebrew/bin/adb") {
-            self.platformToolsDir = "/opt/homebrew/bin"
         } else {
-            self.platformToolsDir = downloadsPT
+            self.platformToolsDir = "/opt/homebrew/bin"
         }
 
         let bundleParent = bundleParentDir.path
@@ -3384,14 +3384,39 @@ final class ZeroPhoenixRunner: ObservableObject {
             return cdPrefix + parts.joined(separator: " ")
         case .adb:
             let exe = "\(platformToolsDir)/adb"
-            let args = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
-            return cdPrefix + shellQuote(exe) + (args.isEmpty ? "" : " " + args)
+            let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
+            var tail = a1.isEmpty ? "devices -l" : a1
+            if tail.contains("{arg2}") {
+                tail = tail.replacingOccurrences(of: "{arg2}", with: shellQuote(a2))
+            } else if !a2.isEmpty {
+                tail += " " + shellQuote(a2)
+            }
+            return cdPrefix + envPrefix + shellQuote(exe) + " " + tail
         case .fastboot:
             let exe = "\(platformToolsDir)/fastboot"
-            let args = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
-            return cdPrefix + shellQuote(exe) + (args.isEmpty ? "" : " " + args)
+            let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
+            var tail = a1.isEmpty ? "devices" : a1
+            if tail.contains("{arg2}") {
+                tail = tail.replacingOccurrences(of: "{arg2}", with: shellQuote(a2))
+            } else if !a2.isEmpty {
+                tail += " " + shellQuote(a2)
+            }
+            return cdPrefix + envPrefix + shellQuote(exe) + " " + tail
         case .shell:
-            return cdPrefix + envPrefix + arg1
+            let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
+            var cmd = a1
+            if cmd.contains("{arg1}") {
+                cmd = cmd.replacingOccurrences(of: "{arg1}", with: shellQuote(a1))
+            }
+            if cmd.contains("{arg2}") {
+                cmd = cmd.replacingOccurrences(of: "{arg2}", with: shellQuote(a2))
+            } else if !a2.isEmpty {
+                cmd += " " + shellQuote(a2)
+            }
+            return cdPrefix + envPrefix + cmd
         }
     }
 
@@ -3471,15 +3496,37 @@ final class ZeroPhoenixRunner: ObservableObject {
             if !a2.isEmpty { args.append(contentsOf: a2.split(separator: " ").map(String.init)) }
             execute(executable: omniRescuePath, arguments: args, label: selectedTool.title)
         case .adb:
-            let exe = "\(platformToolsDir)/adb"
-            let args = arg1.split(separator: " ").map(String.init)
-            execute(executable: exe, arguments: args.isEmpty ? ["devices", "-l"] : args, label: selectedTool.title)
+            let exe = shellQuote("\(platformToolsDir)/adb")
+            let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
+            var tail = a1.isEmpty ? "devices -l" : a1
+            if tail.contains("{arg2}") {
+                tail = tail.replacingOccurrences(of: "{arg2}", with: shellQuote(a2))
+            } else if !a2.isEmpty {
+                tail += " " + shellQuote(a2)
+            }
+            execute(executable: "/bin/bash", arguments: ["-lc", "\(exe) \(tail)"], label: selectedTool.title)
         case .fastboot:
-            let exe = "\(platformToolsDir)/fastboot"
-            let args = arg1.split(separator: " ").map(String.init)
-            execute(executable: exe, arguments: args.isEmpty ? ["devices"] : args, label: selectedTool.title)
+            let exe = shellQuote("\(platformToolsDir)/fastboot")
+            let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
+            var tail = a1.isEmpty ? "devices" : a1
+            if tail.contains("{arg2}") {
+                tail = tail.replacingOccurrences(of: "{arg2}", with: shellQuote(a2))
+            } else if !a2.isEmpty {
+                tail += " " + shellQuote(a2)
+            }
+            execute(executable: "/bin/bash", arguments: ["-lc", "\(exe) \(tail)"], label: selectedTool.title)
         case .shell:
-            execute(executable: "/bin/bash", arguments: ["-lc", arg1], label: selectedTool.title)
+            let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
+            let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
+            var cmd = a1
+            if cmd.contains("{arg2}") {
+                cmd = cmd.replacingOccurrences(of: "{arg2}", with: shellQuote(a2))
+            } else if !a2.isEmpty {
+                cmd += " " + shellQuote(a2)
+            }
+            execute(executable: "/bin/bash", arguments: ["-lc", cmd], label: selectedTool.title)
         }
     }
 

@@ -87,7 +87,7 @@
     "steps": [
       {
         "title": "User Installed Apps",
-        "command": "ideviceinstaller -l -o list_user"
+        "command": "ideviceinstaller list --user"
       },
       {
         "title": "Mounted Developer Images",

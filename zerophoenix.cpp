@@ -7023,9 +7023,49 @@ public:
         } else if (action == "apps") {
             args = {"ideviceinstaller"};
             append_udid();
-            args.emplace_back("-l");
-            args.emplace_back("-o");
-            args.emplace_back("list_user");
+            args.emplace_back("list");
+            args.emplace_back("--user");
+        } else if (action == "install_ipa") {
+            if (target_dir.empty()) return {};
+            args = {"ideviceinstaller"};
+            append_udid();
+            args.emplace_back("install");
+            args.emplace_back(std::string(target_dir));
+        } else if (action == "upgrade_ipa") {
+            if (target_dir.empty()) return {};
+            args = {"ideviceinstaller"};
+            append_udid();
+            args.emplace_back("upgrade");
+            args.emplace_back(std::string(target_dir));
+        } else if (action == "uninstall_ipa") {
+            if (target_dir.empty()) return {};
+            args = {"ideviceinstaller"};
+            append_udid();
+            args.emplace_back("uninstall");
+            args.emplace_back(std::string(target_dir));
+        } else if (action == "install_provision") {
+            if (target_dir.empty()) return {};
+            args = {"ideviceprovision"};
+            append_udid();
+            args.emplace_back("install");
+            args.emplace_back(std::string(target_dir));
+        } else if (action == "restore_backup") {
+            if (target_dir.empty()) return {};
+            args = {"idevicebackup2"};
+            append_udid();
+            args.emplace_back("restore");
+            args.emplace_back("--system");
+            args.emplace_back("--settings");
+            args.emplace_back(std::string(target_dir));
+        } else if (action == "set_device_name") {
+            if (target_dir.empty()) return {};
+            args = {"idevicename"};
+            append_udid();
+            args.emplace_back(std::string(target_dir));
+        } else if (action == "enable_devmode") {
+            args = {"idevicedevmodectl"};
+            append_udid();
+            args.emplace_back("enable");
         } else if (action == "unpair") {
             args = {"idevicepair"};
             append_udid();
