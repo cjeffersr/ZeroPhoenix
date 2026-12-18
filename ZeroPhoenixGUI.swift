@@ -3162,18 +3162,16 @@ final class ZeroPhoenixRunner: ObservableObject {
                 env["ZPX_UNRESTRICTED"] = unres ? "1" : "0"
                 proc.environment = env
                 let outPipe = Pipe()
-                let errPipe = Pipe()
                 proc.standardOutput = outPipe
-                proc.standardError = errPipe
+                proc.standardError = outPipe
                 var stepOut = ""
                 var code: Int32 = 0
                 do {
                     try proc.run()
                     let o = outPipe.fileHandleForReading.readDataToEndOfFile()
-                    let e = errPipe.fileHandleForReading.readDataToEndOfFile()
                     proc.waitUntilExit()
                     code = proc.terminationStatus
-                    stepOut = (String(data: o, encoding: .utf8) ?? "") + (String(data: e, encoding: .utf8) ?? "")
+                    stepOut = String(data: o, encoding: .utf8) ?? ""
                 } catch {
                     code = -1
                     stepOut = "Error: \(error.localizedDescription)"
@@ -3205,7 +3203,7 @@ final class ZeroPhoenixRunner: ObservableObject {
                     exitCode: overallCode,
                     durationMs: totalMs
                 ), at: 0)
-                if self.commandHistory.count > 40 { self.commandHistory.removeLast() }
+                if self.commandHistory.count > 200 { self.commandHistory.removeLast() }
             }
         }
     }
@@ -3361,7 +3359,7 @@ final class ZeroPhoenixRunner: ObservableObject {
 
     func askAiAboutCurrentOutput() {
         guard let autoTool = kZpxTools.first(where: { $0.id == "auto" }) else { return }
-        let snippet = String(outputText.prefix(2500))
+        let snippet = String(outputText.prefix(16000))
         let prompt = "Analyze this \(selectedTool.title) [\(selectedTool.toolName)] output and recommend next engineering/diagnostic steps:\n\n\(snippet)"
         selectTool(autoTool)
         arg1 = prompt
@@ -3597,7 +3595,7 @@ final class ZeroPhoenixRunner: ObservableObject {
                     self.lastDurationMs = elapsedMs
                     self.isRunning = false
                     self.commandHistory.insert(CommandHistoryEntry(label: label, command: cmdStr, exitCode: status, durationMs: elapsedMs), at: 0)
-                    if self.commandHistory.count > 40 { self.commandHistory.removeLast() }
+                    if self.commandHistory.count > 200 { self.commandHistory.removeLast() }
                 }
             } catch {
                 await MainActor.run {
@@ -4272,7 +4270,7 @@ struct ContentView: View {
                     Menu {
                         ForEach(ZpxCategory.allCases) { cat in
                             Menu("\(cat.rawValue) (\(runner.allTools.filter { $0.category == cat }.count))") {
-                                ForEach(runner.allTools.filter { $0.category == cat }.prefix(45)) { tool in
+                                ForEach(runner.allTools.filter { $0.category == cat }.prefix(200)) { tool in
                                     Button("\(tool.title)  →  \(tool.expectedOutcome)") {
                                         runner.selectTool(tool)
                                     }
@@ -4419,7 +4417,7 @@ struct ContentView: View {
 
                     if !runner.commandHistory.isEmpty {
                         Menu {
-                            ForEach(runner.commandHistory.prefix(15)) { entry in
+                            ForEach(runner.commandHistory.prefix(50)) { entry in
                                 Button("[\(entry.exitCode)] \(entry.label) (\(entry.durationMs)ms)") {
                                     runner.runInstantCommand(entry.command)
                                 }
@@ -4641,7 +4639,7 @@ struct ZeroPhoenixApp: App {
 
     private func categoryMenu(_ cat: ZpxCategory) -> some View {
         Menu(cat.rawValue) {
-            ForEach(runner.allTools.filter { $0.category == cat }.prefix(45)) { tool in
+            ForEach(runner.allTools.filter { $0.category == cat }.prefix(200)) { tool in
                 Button("\(tool.title)  →  \(tool.expectedOutcome)") {
                     runner.selectTool(tool)
                 }

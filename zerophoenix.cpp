@@ -1049,7 +1049,7 @@ struct LlmEndpointConfig {
     std::uint16_t port{8080};
     std::string path{"/v1/chat/completions"};
     std::string model{"local-model"};
-    int timeout_ms{10000};
+    int timeout_ms{180000};
 };
 
 struct ChatMessage {
@@ -3399,7 +3399,7 @@ PtyExecResult TerminalPTY::drain_and_reap(
         if (rc > 0 && (pfd.revents & POLLIN)) {
             ssize_t n = read(master_fd, buf, sizeof(buf));
             if (n > 0) {
-                constexpr std::size_t kMaxPtyOutputBytes = 4 * 1024 * 1024;
+                constexpr std::size_t kMaxPtyOutputBytes = 32 * 1024 * 1024;
                 if (captured.size() < kMaxPtyOutputBytes) {
                     std::size_t take = std::min(static_cast<std::size_t>(n), kMaxPtyOutputBytes - captured.size());
                     captured.append(buf, take);
@@ -3416,7 +3416,7 @@ PtyExecResult TerminalPTY::drain_and_reap(
             while (true) {
                 ssize_t n = read(master_fd, buf, sizeof(buf));
                 if (n > 0) {
-                    constexpr std::size_t kMaxPtyOutputBytes = 4 * 1024 * 1024;
+                    constexpr std::size_t kMaxPtyOutputBytes = 32 * 1024 * 1024;
                     if (captured.size() < kMaxPtyOutputBytes) {
                         std::size_t take = std::min(static_cast<std::size_t>(n), kMaxPtyOutputBytes - captured.size());
                         captured.append(buf, take);
@@ -7462,7 +7462,7 @@ std::optional<std::string> LlmHttpClient::http_post(
         if (rc <= 0) break;
         ssize_t n = recv(sock, buf, sizeof(buf), 0);
         if (n > 0) {
-            constexpr std::size_t kMaxHttpRespBytes = 8 * 1024 * 1024;
+            constexpr std::size_t kMaxHttpRespBytes = 32 * 1024 * 1024;
             if (raw_resp.size() + static_cast<std::size_t>(n) > kMaxHttpRespBytes) {
                 close(sock);
                 out_err = "HTTP response exceeded 8 MiB limit";

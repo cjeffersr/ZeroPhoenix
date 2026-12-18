@@ -81,6 +81,15 @@ if [[ -f "${SCRIPT_DIR}/resources/zpx_combos.json" ]]; then
   cp -f "${SCRIPT_DIR}/resources/zpx_combos.json" "${RESOURCES_DIR}/zpx_combos.json"
 fi
 
+if [[ -f "${SCRIPT_DIR}/ios_misagent_helper.sh" ]]; then
+  cp -f "${SCRIPT_DIR}/ios_misagent_helper.sh" "${RESOURCES_DIR}/ios_misagent_helper.sh"
+  chmod +x "${RESOURCES_DIR}/ios_misagent_helper.sh"
+fi
+if [[ -f "${SCRIPT_DIR}/permission_helper.sh" ]]; then
+  cp -f "${SCRIPT_DIR}/permission_helper.sh" "${RESOURCES_DIR}/permission_helper.sh"
+  chmod +x "${RESOURCES_DIR}/permission_helper.sh"
+fi
+
 echo "==> Ad-hoc codesigning ${APP_BUNDLE}..."
 codesign --force --deep --sign - "${APP_BUNDLE}"
 
