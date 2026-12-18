@@ -70,6 +70,17 @@ if [[ -x "${OMNI_BIN}" ]]; then
   chmod +x "${MACOS_DIR}/omnirescue"
 fi
 
+RESOURCES_DIR="${CONTENTS}/Resources"
+mkdir -p "${RESOURCES_DIR}"
+if [[ -f "${SCRIPT_DIR}/resources/zpx_actions_catalog.json" ]]; then
+  echo "==> Bundling zpx_actions_catalog.json..."
+  cp -f "${SCRIPT_DIR}/resources/zpx_actions_catalog.json" "${RESOURCES_DIR}/zpx_actions_catalog.json"
+fi
+if [[ -f "${SCRIPT_DIR}/resources/zpx_combos.json" ]]; then
+  echo "==> Bundling zpx_combos.json..."
+  cp -f "${SCRIPT_DIR}/resources/zpx_combos.json" "${RESOURCES_DIR}/zpx_combos.json"
+fi
+
 echo "==> Ad-hoc codesigning ${APP_BUNDLE}..."
 codesign --force --deep --sign - "${APP_BUNDLE}"
 

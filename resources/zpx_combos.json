@@ -1,0 +1,1136 @@
+[
+  {
+    "id": "combo.ios_full_audit",
+    "title": "iOS Full Device Deep Audit",
+    "category": "Apple iOS & Activation",
+    "summary": "Runs UDID detection, pairing validation, full device info, activation state, battery telemetry, and disk usage in one chain.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Detect USB & Wi-Fi UDIDs",
+        "command": "idevice_id -l && idevice_id -n"
+      },
+      {
+        "title": "Validate Lockdown Pairing",
+        "command": "idevicepair validate"
+      },
+      {
+        "title": "Device Identity & OS Build",
+        "command": "ideviceinfo | grep -E 'DeviceName|ProductType|ProductVersion|BuildVersion|SerialNumber|UniqueChipID|ActivationState|WiFiAddress'"
+      },
+      {
+        "title": "Activation State",
+        "command": "ideviceactivation state"
+      },
+      {
+        "title": "Battery Domain",
+        "command": "ideviceinfo -q com.apple.mobile.battery"
+      },
+      {
+        "title": "Storage / Disk Usage Domain",
+        "command": "ideviceinfo -q com.apple.disk_usage"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_security_mdm",
+    "title": "iOS MDM, Restrictions & Provisioning Audit",
+    "category": "iOS Deep Service & Lockdown",
+    "summary": "Audits supervision/MDM chaperone state, restrictions, Find My state, Developer Mode, and installed provisioning profiles.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "MDM / Chaperone State",
+        "command": "ideviceinfo -q com.apple.mobile.chaperone"
+      },
+      {
+        "title": "Restrictions Domain",
+        "command": "ideviceinfo -q com.apple.mobile.restriction"
+      },
+      {
+        "title": "Find My State",
+        "command": "ideviceinfo -q com.apple.fmip"
+      },
+      {
+        "title": "Developer Mode Status",
+        "command": "idevicedevmodectl list"
+      },
+      {
+        "title": "Provisioning Profiles",
+        "command": "ideviceprovision list"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_baseband_sim",
+    "title": "iOS Cellular, Baseband & SIM Triage",
+    "category": "iOS Deep Service & Lockdown",
+    "summary": "Reads baseband version, cert ID, status, SIM tray/card state, IMEI, ICCID, and carrier bundle metadata.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Baseband & Modem Keys",
+        "command": "for k in BasebandVersion BasebandStatus BasebandCertId BasebandChipID; do printf '%s: ' \"$k\"; ideviceinfo -k \"$k\"; done"
+      },
+      {
+        "title": "SIM & IMEI Keys",
+        "command": "for k in SIMStatus SIMTrayStatus InternationalMobileEquipmentIdentity IntegratedCircuitCardIdentity PhoneNumber; do printf '%s: ' \"$k\"; ideviceinfo -k \"$k\"; done"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_apps_crashes",
+    "title": "iOS Installed Apps + Crash Log Sweep",
+    "category": "Apple iOS & Activation",
+    "summary": "Lists user-installed apps, mounted developer images, and available crash reports.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "User Installed Apps",
+        "command": "ideviceinstaller -l -o list_user"
+      },
+      {
+        "title": "Mounted Developer Images",
+        "command": "ideviceimagemounter list"
+      },
+      {
+        "title": "Crash Report Listing",
+        "command": "mkdir -p /tmp/zpx_ios_crashes && idevicecrashreport -l /tmp/zpx_ios_crashes"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_full_triage",
+    "title": "Android Full ADB + Hardware + Security Triage",
+    "category": "Android Deep ADB & System",
+    "summary": "Checks ADB transport, device props, verified boot/AVB state, battery, storage, thermal, and 3rd-party apps.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "ADB Devices",
+        "command": "adb devices -l"
+      },
+      {
+        "title": "Hardware & Build Props",
+        "command": "adb shell 'for p in ro.product.manufacturer ro.product.model ro.product.device ro.build.version.release ro.build.version.security_patch ro.boot.verifiedbootstate ro.boot.flash.locked ro.boot.slot_suffix; do echo \"$p=$(getprop $p)\"; done'"
+      },
+      {
+        "title": "Battery & Thermal",
+        "command": "adb shell dumpsys battery | head -n 30"
+      },
+      {
+        "title": "Storage Utilization",
+        "command": "adb shell df -h"
+      },
+      {
+        "title": "3rd-Party Packages",
+        "command": "adb shell pm list packages -3 | head -n 50"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_fastboot_slots",
+    "title": "Android Fastboot & A/B Slot Full Audit",
+    "category": "Factory & Recovery",
+    "summary": "Queries fastboot device list, active/inactive A/B slot health, bootloader unlock state, and super partition metadata.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Fastboot Devices",
+        "command": "fastboot devices -l"
+      },
+      {
+        "title": "Bootloader & Unlock State",
+        "command": "for v in product serialno version-bootloader unlocked secure current-slot slot-count is-userspace; do fastboot getvar \"$v\" 2>&1; done"
+      },
+      {
+        "title": "A/B Slot Health",
+        "command": "for v in slot-successful:a slot-successful:b slot-unbootable:a slot-unbootable:b slot-retry-count:a slot-retry-count:b; do fastboot getvar \"$v\" 2>&1; done"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_net_sockets",
+    "title": "Android Network, Wi-Fi & Open Sockets Audit",
+    "category": "Android Deep ADB & System",
+    "summary": "Dumps Android interfaces, routing table, active sockets, and Wi-Fi status.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "IP Interfaces",
+        "command": "adb shell ip addr"
+      },
+      {
+        "title": "Routing Table",
+        "command": "adb shell ip route"
+      },
+      {
+        "title": "Listening Sockets",
+        "command": "adb shell 'netstat -tulnp 2>/dev/null || ss -tuln'"
+      },
+      {
+        "title": "Wi-Fi Service Status",
+        "command": "adb shell cmd wifi status | head -n 40"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_crash_logcat",
+    "title": "Android Crash, ANR & Kernel dmesg Sweep",
+    "category": "Android Deep ADB & System",
+    "summary": "Collects crash logcat buffer, recent system logcat, and kernel dmesg tail.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Crash Buffer",
+        "command": "adb logcat -b crash -d -t 80"
+      },
+      {
+        "title": "Recent System Logcat",
+        "command": "adb logcat -d -t 80"
+      },
+      {
+        "title": "Kernel dmesg Tail",
+        "command": "adb shell dmesg | tail -n 50"
+      }
+    ]
+  },
+  {
+    "id": "combo.omnirescue_full_probe",
+    "title": "OmniRescue + USB + ADB + Fastboot Hardware Probe",
+    "category": "OmniDiag & Rescue",
+    "summary": "Sweeps macOS USB bus, runs OmniRescue probe, checks ADB/Fastboot, and checks iOS UDIDs simultaneously.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "USB Bus Overview",
+        "command": "system_profiler SPUSBDataType | grep -E ':$|Product ID|Vendor ID|Serial Number|Speed' | head -n 80"
+      },
+      {
+        "title": "OmniRescue Probe",
+        "command": "/Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/omnirescue --help | head -n 30"
+      },
+      {
+        "title": "ADB Devices",
+        "command": "adb devices -l"
+      },
+      {
+        "title": "Fastboot Devices",
+        "command": "fastboot devices -l"
+      },
+      {
+        "title": "iOS USB Devices",
+        "command": "idevice_id -l || true"
+      }
+    ]
+  },
+  {
+    "id": "combo.usb_dfu_serial_sweep",
+    "title": "USB, DFU, Recovery, Serial & Power Sweep",
+    "category": "DFU, IOKit & Serial",
+    "summary": "Inspects USB tree, DFU/Recovery devices, USB power draw, /dev/cu.* serial ports, and usbmuxd daemon.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "DFU / Recovery Detection",
+        "command": "ioreg -p IOUSB -w 0 | grep -iE 'DFU|Recovery|Restore|Apple Mobile Device' || echo 'No DFU/Recovery device detected'"
+      },
+      {
+        "title": "USB VID:PID Inventory",
+        "command": "ioreg -p IOUSB -l -w 0 | grep -E 'USB Product Name|idVendor|idProduct'"
+      },
+      {
+        "title": "USB Port Power Budget",
+        "command": "ioreg -p IOUSB -l -w 0 | grep -E 'USB Product Name|Current Available|Current Required'"
+      },
+      {
+        "title": "Serial / UART Endpoints",
+        "command": "ls -la /dev/cu.*"
+      },
+      {
+        "title": "usbmuxd Status",
+        "command": "ps aux | grep -i usbmuxd | grep -v grep && ls -la /var/run/usbmuxd"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_full_health",
+    "title": "macOS Complete Hardware, Thermal & Memory Sweep",
+    "category": "macOS System & Hardware",
+    "summary": "Audits macOS version, Apple Silicon cores, unified memory, memory pressure, thermal limits, battery health, and uptime.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "OS & Kernel Version",
+        "command": "sw_vers && uname -a && uptime"
+      },
+      {
+        "title": "Apple Silicon CPU & RAM",
+        "command": "sysctl -n machdep.cpu.brand_string && sysctl hw.ncpu hw.perflevel0.physicalcpu hw.perflevel1.physicalcpu hw.memsize vm.swapusage"
+      },
+      {
+        "title": "Memory Pressure",
+        "command": "memory_pressure | tail -n 15"
+      },
+      {
+        "title": "Thermal & Battery",
+        "command": "pmset -g therm && pmset -g batt"
+      },
+      {
+        "title": "Top 10 CPU Processes",
+        "command": "ps -axo pid,%cpu,%mem,comm -r | head -n 11"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_storage_apfs",
+    "title": "APFS, Disks, Snapshots & Storage Hogs Sweep",
+    "category": "Storage, Archives & Disk",
+    "summary": "Inspects physical/APFS disks, Time Machine snapshots, FileVault status, free space, and largest Desktop/Downloads/Cache folders.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Disk Free Space",
+        "command": "df -H / /System/Volumes/Data"
+      },
+      {
+        "title": "APFS Layout & FileVault",
+        "command": "diskutil apfs list | head -n 90 && fdesetup status"
+      },
+      {
+        "title": "Time Machine Snapshots",
+        "command": "tmutil listlocalsnapshots /"
+      },
+      {
+        "title": "Top Desktop Space Users",
+        "command": "du -sh /Users/grey/Desktop/* 2>/dev/null | sort -hr | head -n 12"
+      },
+      {
+        "title": "Top Cache Space Users",
+        "command": "du -sh ~/Library/Caches/* 2>/dev/null | sort -hr | head -n 12"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_network_audit",
+    "title": "Full Network, Wi-Fi, DNS, Ports & Latency Sweep",
+    "category": "Network & RF Diagnostics",
+    "summary": "Checks Wi-Fi SSID/IP, DNS resolvers, routing table, listening TCP ports, ARP table, and latency to 1.1.1.1/GitHub.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Wi-Fi & Primary IP",
+        "command": "networksetup -getairportnetwork en0; ipconfig getifaddr en0; scutil --nwi | head -n 25"
+      },
+      {
+        "title": "DNS Resolvers",
+        "command": "scutil --dns | grep -E 'nameserver|domain' | head -n 30"
+      },
+      {
+        "title": "Listening TCP Ports",
+        "command": "lsof -nP -iTCP -sTCP:LISTEN"
+      },
+      {
+        "title": "ARP LAN Neighbors",
+        "command": "arp -a"
+      },
+      {
+        "title": "Connectivity & Latency",
+        "command": "ping -c 3 1.1.1.1 && dig +short github.com"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_security_posture",
+    "title": "macOS Security, SIP, Gatekeeper & Persistence Audit",
+    "category": "Permissions & Entitlements",
+    "summary": "Checks SIP, Gatekeeper, FileVault, Application Firewall, LaunchAgents/Daemons, signing identities, and listening ports.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "SIP, Gatekeeper & FileVault",
+        "command": "csrutil status; spctl --status; fdesetup status"
+      },
+      {
+        "title": "Application Firewall",
+        "command": "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate --getstealthmode"
+      },
+      {
+        "title": "User & Global LaunchAgents",
+        "command": "ls -la ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons 2>/dev/null"
+      },
+      {
+        "title": "Code Signing Identities",
+        "command": "security find-identity -v -p codesigning"
+      },
+      {
+        "title": "Listening Sockets",
+        "command": "lsof -nP -iTCP -sTCP:LISTEN"
+      }
+    ]
+  },
+  {
+    "id": "combo.zpx_full_build_release",
+    "title": "ZeroPhoenix Full Rebuild, Sign, Verify & Zip Pipeline",
+    "category": "Xcode, Swift & Mach-O",
+    "summary": "Recompiles zerophoenix C++23 engine, rebuilds ZeroPhoenix.app, verifies deep codesign, and refreshes the macOS release zip.",
+    "stopOnError": true,
+    "steps": [
+      {
+        "title": "Compile C++23 Engine",
+        "command": "cd /Users/grey/Desktop/ZeroPhoenix && clang++ -std=c++23 -Wall -Wextra -Wpedantic -Werror -O2 zerophoenix.cpp -o zerophoenix && codesign --force --sign - zerophoenix"
+      },
+      {
+        "title": "Build & Install ZeroPhoenix.app",
+        "command": "bash /Users/grey/Desktop/ZeroPhoenix/build_gui_macos.sh"
+      },
+      {
+        "title": "Verify Deep Code Signature",
+        "command": "codesign -vvv --deep --strict /Users/grey/Desktop/ZeroPhoenix.app"
+      },
+      {
+        "title": "Export Release Zip",
+        "command": "ditto -c -k --sequesterRsrc --keepParent /Users/grey/Desktop/ZeroPhoenix.app /Users/grey/Desktop/ZeroPhoenix/export/ZeroPhoenix-1.2-macOS-arm64.zip && ls -lh /Users/grey/Desktop/ZeroPhoenix/export/ZeroPhoenix-1.2-macOS-arm64.zip"
+      }
+    ]
+  },
+  {
+    "id": "combo.zpx_self_audit",
+    "title": "ZeroPhoenix Self-Audit & Permission Check",
+    "category": "Audit & Telemetry",
+    "summary": "Runs permission_helper.sh --check, verifies app codesign, checks bundled binaries, and smoke-tests unrestricted PTY execution.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Permission Helper Audit",
+        "command": "bash /Users/grey/Desktop/ZeroPhoenix/permission_helper.sh --check"
+      },
+      {
+        "title": "App Signature Verification",
+        "command": "codesign -vvv /Users/grey/Desktop/ZeroPhoenix.app"
+      },
+      {
+        "title": "Bundled Binaries Check",
+        "command": "ls -lh /Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/"
+      },
+      {
+        "title": "Unrestricted Engine Smoke Test",
+        "command": "printf 'pty sh echo unrestricted_ok | tr a-z A-Z\\nquit\\n' | /Users/grey/Desktop/ZeroPhoenix/zerophoenix"
+      }
+    ]
+  },
+  {
+    "id": "combo.macho_deep_inspect",
+    "title": "Mach-O Deep Binary Inspection (ZeroPhoenix)",
+    "category": "Xcode, Swift & Mach-O",
+    "summary": "Runs file, lipo, otool -h/-L, codesign entitlements, and SHA-256 checksum on ZeroPhoenix binaries.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "File & Arch Info",
+        "command": "file /Users/grey/Desktop/ZeroPhoenix/zerophoenix && lipo -info /Users/grey/Desktop/ZeroPhoenix/zerophoenix"
+      },
+      {
+        "title": "Linked Dylibs",
+        "command": "otool -L /Users/grey/Desktop/ZeroPhoenix/zerophoenix"
+      },
+      {
+        "title": "Codesign & Entitlements",
+        "command": "codesign -dvv /Users/grey/Desktop/ZeroPhoenix.app 2>&1 && codesign -d --entitlements :- /Users/grey/Desktop/ZeroPhoenix.app 2>&1"
+      },
+      {
+        "title": "SHA-256 Digests",
+        "command": "shasum -a 256 /Users/grey/Desktop/ZeroPhoenix/zerophoenix /Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/ZeroPhoenixGUI"
+      }
+    ]
+  },
+  {
+    "id": "combo.gpu_ai_stack",
+    "title": "Apple Silicon GPU, Metal & Local AI Stack Check",
+    "category": "Apple Silicon GPU & Metal",
+    "summary": "Inspects GPU cores, displays, Neural Engine, Ollama models/VRAM, LM Studio/llama.cpp ports, and Python/Swift toolchains.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Apple Silicon GPU & Displays",
+        "command": "system_profiler SPDisplaysDataType"
+      },
+      {
+        "title": "Ollama Installed & Loaded Models",
+        "command": "ollama list && echo '--- LOADED ---' && ollama ps"
+      },
+      {
+        "title": "Local LLM Port Probes",
+        "command": "for p in 11434 1234 8080; do lsof -nP -iTCP:$p -sTCP:LISTEN || echo \"Port $p free\"; done"
+      },
+      {
+        "title": "Swift / Clang / Python Versions",
+        "command": "swift --version | head -n 1; clang++ --version | head -n 1; python3 --version"
+      }
+    ]
+  },
+  {
+    "id": "combo.git_repo_health",
+    "title": "Git Repo Full Health, Remotes, Branches & Log",
+    "category": "Git & GitHub Workflows",
+    "summary": "Audits git status, branches, remotes, recent 15 commits, diffstat, stashes, and object database size.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Status & Branch",
+        "command": "git status -sb && git branch -vv"
+      },
+      {
+        "title": "Remotes",
+        "command": "git remote -v"
+      },
+      {
+        "title": "Recent 15 Commits",
+        "command": "git log --oneline --decorate -n 15"
+      },
+      {
+        "title": "Diff & Stash",
+        "command": "git diff --stat && git stash list"
+      },
+      {
+        "title": "Object DB Size",
+        "command": "git count-objects -vH"
+      }
+    ]
+  },
+  {
+    "id": "combo.brew_toolchain_audit",
+    "title": "Homebrew & Developer Toolchain Audit",
+    "category": "Homebrew & Toolchains",
+    "summary": "Checks Homebrew config, leaves, outdated packages, services, missing deps, and all installed language runtimes.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Homebrew Config & Leaves",
+        "command": "brew config && echo '--- LEAVES ---' && brew leaves"
+      },
+      {
+        "title": "Outdated Packages & Services",
+        "command": "brew outdated --verbose; echo '--- SERVICES ---'; brew services list"
+      },
+      {
+        "title": "Language Runtimes",
+        "command": "for b in swift clang++ python3 node npm go rustc cargo ruby java sqlite3 gh ollama; do command -v $b >/dev/null && printf '%-10s %s\\n' \"$b\" \"$($b --version 2>&1 | head -n 1)\"; done"
+      }
+    ]
+  },
+  {
+    "id": "combo.forensics_quick_ir",
+    "title": "macOS Rapid Incident Response (IR) Triage",
+    "category": "Forensics & MVT",
+    "summary": "Captures active users, listening sockets, LaunchAgents/Daemons, recent TCC/error unified logs, /etc/hosts, and recent crashes.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Active Sessions & Users",
+        "command": "who && last -n 8"
+      },
+      {
+        "title": "Listening Ports & Established",
+        "command": "lsof -nP -iTCP -sTCP:LISTEN && echo '--- ESTABLISHED ---' && lsof -nP -iTCP -sTCP:ESTABLISHED | head -n 25"
+      },
+      {
+        "title": "Persistence Locations",
+        "command": "ls -la ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons 2>/dev/null"
+      },
+      {
+        "title": "Hosts & Recent Crashes",
+        "command": "cat /etc/hosts && echo '--- CRASHES ---' && ls -lt ~/Library/Logs/DiagnosticReports | head -n 12"
+      },
+      {
+        "title": "Recent Unified Log Errors (3m)",
+        "command": "log show --last 3m --predicate 'messageType == error' --style compact | tail -n 35"
+      }
+    ]
+  },
+  {
+    "id": "combo.tls_endpoints_audit",
+    "title": "TLS Certificate Audit (Apple, GitHub, Google)",
+    "category": "Crypto, Keys & Certificates",
+    "summary": "Verifies live TLS certificate chains and expiration dates for github.com, apple.com, and google.com.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "github.com TLS Cert",
+        "command": "echo | openssl s_client -servername github.com -connect github.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
+      },
+      {
+        "title": "apple.com TLS Cert",
+        "command": "echo | openssl s_client -servername apple.com -connect apple.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
+      },
+      {
+        "title": "google.com TLS Cert",
+        "command": "echo | openssl s_client -servername google.com -connect google.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
+      }
+    ]
+  },
+  {
+    "id": "combo.media_av_snapshot",
+    "title": "Audio, Camera, Display & Clipboard Snapshot",
+    "category": "Audio, Video & Imaging",
+    "summary": "Audits CoreAudio devices, cameras, volume state, display scaling, and Spotlight status.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "CoreAudio Devices",
+        "command": "system_profiler SPAudioDataType"
+      },
+      {
+        "title": "Cameras & Volume",
+        "command": "system_profiler SPCameraDataType && osascript -e 'get volume settings'"
+      },
+      {
+        "title": "Displays & Spotlight",
+        "command": "system_profiler SPDisplaysDataType | grep -E 'Resolution|UI Looks like|Main Display' && mdutil -s /"
+      }
+    ]
+  },
+  {
+    "id": "combo.launchd_process_deep",
+    "title": "Launchd, Background Items & Top Processes Sweep",
+    "category": "Launchd, Daemons & XPC",
+    "summary": "Lists failed launchd jobs, top CPU/RAM processes, open file descriptor hogs, and resource limits.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Failed Launchd Jobs",
+        "command": "launchctl list | awk '$2 != \"0\" && $2 != \"Status\" {print}' | head -n 40"
+      },
+      {
+        "title": "Top 15 CPU & RAM",
+        "command": "ps -axo pid,%cpu,%mem,comm -r | head -n 16 && echo '--- MEM ---' && ps -axo pid,%cpu,%mem,comm -m | head -n 16"
+      },
+      {
+        "title": "FD Hogs & Limits",
+        "command": "launchctl limit && lsof -n 2>/dev/null | awk '{print $1}' | sort | uniq -c | sort -nr | head -n 15"
+      }
+    ]
+  },
+  {
+    "id": "combo.cleanup_preview",
+    "title": "Safe Disk Cleanup Preview (Dry Run)",
+    "category": "Storage, Archives & Disk",
+    "summary": "Previews reclaimable Homebrew cache, Time Machine local snapshots, large Downloads, and unlinked open files without deleting anything.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Homebrew Cleanup Dry-Run",
+        "command": "brew cleanup -n | head -n 40"
+      },
+      {
+        "title": "Local Snapshots",
+        "command": "tmutil listlocalsnapshots /"
+      },
+      {
+        "title": "Large Files >100MB in Downloads",
+        "command": "find /Users/grey/Downloads -maxdepth 3 -type f -size +100M -exec ls -lh {} + 2>/dev/null | head -n 20"
+      },
+      {
+        "title": "Open Unlinked Files",
+        "command": "lsof +L1 2>/dev/null | head -n 25"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_quick_id",
+    "title": "iOS Quick Identity & Battery",
+    "category": "Apple iOS & Activation",
+    "summary": "Fast 3-step check of UDID, model/version, and battery percentage.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "UDID",
+        "command": "idevice_id -l"
+      },
+      {
+        "title": "Model & iOS",
+        "command": "ideviceinfo | grep -E 'DeviceName|ProductType|ProductVersion|BuildVersion'"
+      },
+      {
+        "title": "Battery",
+        "command": "ideviceinfo -q com.apple.mobile.battery | grep -E 'BatteryCurrentCapacity|BatteryIsCharging|ExternalConnected'"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_pair_refresh",
+    "title": "iOS Pairing Validate & Trust Check",
+    "category": "Apple iOS & Activation",
+    "summary": "Validates trust, checks HostID/SystemBUID, and lists paired records.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Validate",
+        "command": "idevicepair validate"
+      },
+      {
+        "title": "HostID & BUID",
+        "command": "idevicepair hostid && idevicepair systembuid"
+      },
+      {
+        "title": "All Records",
+        "command": "idevicepair list"
+      }
+    ]
+  },
+  {
+    "id": "combo.ios_dev_ready",
+    "title": "iOS Developer Readiness Check",
+    "category": "iOS Deep Service & Lockdown",
+    "summary": "Checks Developer Mode, mounted DDI, provisioning profiles, and CoreDevice visibility.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Dev Mode",
+        "command": "idevicedevmodectl list"
+      },
+      {
+        "title": "Mounted DDI",
+        "command": "ideviceimagemounter list"
+      },
+      {
+        "title": "Profiles",
+        "command": "ideviceprovision list"
+      },
+      {
+        "title": "devicectl",
+        "command": "xcrun devicectl list devices 2>&1 || true"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_quick_id",
+    "title": "Android Quick Identity & Battery",
+    "category": "Android Deep ADB & System",
+    "summary": "Fast check of ADB device, model/Android version, and battery.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Devices",
+        "command": "adb devices -l"
+      },
+      {
+        "title": "Model & Version",
+        "command": "adb shell 'echo $(getprop ro.product.manufacturer) $(getprop ro.product.model) Android $(getprop ro.build.version.release) API $(getprop ro.build.version.sdk)'"
+      },
+      {
+        "title": "Battery",
+        "command": "adb shell dumpsys battery | grep -E 'level|status|powered|temperature'"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_perf_snap",
+    "title": "Android CPU, RAM & GPU Snapshot",
+    "category": "Android Deep ADB & System",
+    "summary": "Captures Android top CPU, meminfo summary, and thermal state.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Top CPU",
+        "command": "adb shell top -n 1 -b | head -n 25"
+      },
+      {
+        "title": "Memory",
+        "command": "adb shell dumpsys meminfo | head -n 35"
+      },
+      {
+        "title": "Thermal",
+        "command": "adb shell dumpsys thermalservice | head -n 30"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_wireless_setup",
+    "title": "Android Enable Wireless ADB + Show IP",
+    "category": "Android Deep ADB & System",
+    "summary": "Enables TCP/IP 5555 on USB device and prints its Wi-Fi IP to connect.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Enable TCP/IP 5555",
+        "command": "adb tcpip 5555"
+      },
+      {
+        "title": "Device Wi-Fi IP",
+        "command": "adb shell ip -f inet addr show wlan0"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_sec_audit",
+    "title": "Android Security, AVB & Encryption Audit",
+    "category": "Android Deep ADB & System",
+    "summary": "Checks verified boot, bootloader lock, encryption, SELinux, and patch level.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "AVB & Crypto Props",
+        "command": "adb shell 'for p in ro.boot.verifiedbootstate ro.boot.flash.locked ro.boot.vbmeta.device_state ro.crypto.state ro.crypto.type ro.build.version.security_patch ro.debuggable; do echo \"$p=$(getprop $p)\"; done'"
+      },
+      {
+        "title": "SELinux Mode",
+        "command": "adb shell getenforce"
+      }
+    ]
+  },
+  {
+    "id": "combo.android_storage_cleanup",
+    "title": "Android Storage Audit & Safe Cache Trim",
+    "category": "Android Deep ADB & System",
+    "summary": "Inspects partition usage and trims 512MB of temporary app caches.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Before df -h",
+        "command": "adb shell df -h"
+      },
+      {
+        "title": "Trim Caches",
+        "command": "adb shell pm trim-caches 512M"
+      },
+      {
+        "title": "After df -h",
+        "command": "adb shell df -h"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_dns_reset_verify",
+    "title": "Flush macOS DNS & Verify Resolution",
+    "category": "Network & RF Diagnostics",
+    "summary": "Flushes local DNS cache and tests resolution for apple.com and github.com.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Flush DNS",
+        "command": "dscacheutil -flushcache && echo 'Flushed'"
+      },
+      {
+        "title": "Active Resolvers",
+        "command": "scutil --dns | grep nameserver | head -n 10"
+      },
+      {
+        "title": "Verify Lookup",
+        "command": "dig +short apple.com github.com"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_wifi_deep",
+    "title": "macOS Wi-Fi Radio, IP, Router & Saved SSIDs",
+    "category": "Network & RF Diagnostics",
+    "summary": "Audits en0 Wi-Fi SSID, IP/router, MAC, MTU, and saved preferred networks.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Current SSID & IP",
+        "command": "networksetup -getairportnetwork en0 && networksetup -getinfo Wi-Fi"
+      },
+      {
+        "title": "MAC & MTU",
+        "command": "networksetup -getmacaddress en0 && networksetup -getMTU en0"
+      },
+      {
+        "title": "Saved Networks",
+        "command": "networksetup -listpreferredwirelessnetworks en0 | head -n 30"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_kernel_hw",
+    "title": "Apple Silicon Kernel & CPU ISA Feature Audit",
+    "category": "Kernel, Sysctl & IOReg",
+    "summary": "Inspects Darwin kernel, ARMv8/v9 hardware crypto/matrix ISA flags, and cache sizes.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Kernel",
+        "command": "sysctl kern.version kern.osrelease kern.osversion kern.boottime"
+      },
+      {
+        "title": "Cache & Memory",
+        "command": "sysctl hw.model hw.memsize hw.pagesize hw.l1dcachesize hw.l2cachesize"
+      },
+      {
+        "title": "ARM ISA Flags",
+        "command": "sysctl hw.optional.arm | grep ': 1$' | head -n 45"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_battery_deep",
+    "title": "MacBook Battery Health & Power Assertions",
+    "category": "macOS System & Hardware",
+    "summary": "Reads raw AppleSmartBattery cycles/design capacity, AC wattage, and sleep blockers.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Raw Battery Counters",
+        "command": "ioreg -r -c AppleSmartBattery | grep -E 'CycleCount|DesignCapacity|AppleRawMaxCapacity|CurrentCapacity|Temperature|Voltage|Amperage|IsCharging'"
+      },
+      {
+        "title": "Power Assertions",
+        "command": "pmset -g assertions | head -n 45"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_ui_refresh",
+    "title": "Refresh macOS Finder, Dock & Menu Bar",
+    "category": "macOS Defaults & Prefs",
+    "summary": "Cleanly restarts Finder, Dock, and SystemUIServer to clear UI glitches.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Restart Finder",
+        "command": "killall Finder"
+      },
+      {
+        "title": "Restart Dock",
+        "command": "killall Dock"
+      },
+      {
+        "title": "Restart SystemUIServer",
+        "command": "killall SystemUIServer"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_quarantine_sweep",
+    "title": "Audit & Clear ZeroPhoenix Quarantine + Verify Signature",
+    "category": "Permissions & Entitlements",
+    "summary": "Removes quarantine xattrs from ZeroPhoenix.app and validates codesign.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Clear Quarantine",
+        "command": "xattr -dr com.apple.quarantine /Users/grey/Desktop/ZeroPhoenix.app || true"
+      },
+      {
+        "title": "Verify Codesign",
+        "command": "codesign -vvv /Users/grey/Desktop/ZeroPhoenix.app"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_ssh_pki_audit",
+    "title": "SSH Keys, Agent & Keychain Signing Audit",
+    "category": "Crypto, Keys & Certificates",
+    "summary": "Audits ~/.ssh permissions, loaded ssh-agent keys, and macOS code signing certs.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "SSH Files",
+        "command": "ls -la ~/.ssh 2>/dev/null || echo 'No ~/.ssh'"
+      },
+      {
+        "title": "SSH Agent",
+        "command": "ssh-add -l 2>&1 || true"
+      },
+      {
+        "title": "Signing Identities",
+        "command": "security find-identity -v -p codesigning"
+      }
+    ]
+  },
+  {
+    "id": "combo.macos_crypto_keygen",
+    "title": "Generate Fresh 256-bit Hex + Base64 + UUID Bundle",
+    "category": "Crypto, Keys & Certificates",
+    "summary": "Generates cryptographically secure tokens and UUIDs in one step.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "256-bit Hex",
+        "command": "openssl rand -hex 32"
+      },
+      {
+        "title": "256-bit Base64",
+        "command": "openssl rand -base64 32"
+      },
+      {
+        "title": "UUIDv4 x3",
+        "command": "uuidgen && uuidgen && uuidgen"
+      }
+    ]
+  },
+  {
+    "id": "combo.dev_all_repos_status",
+    "title": "Scan & Status Every Git Repo on Desktop",
+    "category": "Git & GitHub Workflows",
+    "summary": "Finds all .git repos under Desktop and prints branch & dirty status for each.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Desktop Git Repos Status",
+        "command": "find /Users/grey/Desktop -maxdepth 3 -name '.git' -type d 2>/dev/null | while read g; do d=$(dirname \"$g\"); echo \"=== $d ===\"; git -C \"$d\" status -sb; done"
+      }
+    ]
+  },
+  {
+    "id": "combo.dev_path_toolchains",
+    "title": "Audit PATH, Compilers, SDKs & Package Managers",
+    "category": "Xcode, Swift & Mach-O",
+    "summary": "Checks Xcode CLT, Swift, Clang, Homebrew, Python, Node, and PATH executable counts.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Compilers & SDK",
+        "command": "xcode-select -p && swift --version | head -n 1 && clang++ --version | head -n 1 && xcrun --show-sdk-version"
+      },
+      {
+        "title": "PATH Counts",
+        "command": "echo \"$PATH\" | tr ':' '\\n' | while read d; do [ -d \"$d\" ] && printf '%4d  %s\\n' \"$(ls -1 \"$d\" 2>/dev/null | wc -l)\" \"$d\"; done"
+      }
+    ]
+  },
+  {
+    "id": "combo.dev_idevice_app_verify",
+    "title": "Verify iDeviceActivation.app + ZeroPhoenix.app",
+    "category": "Xcode, Swift & Mach-O",
+    "summary": "Checks signatures, architectures, and sizes of both Desktop apps.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "ZeroPhoenix.app",
+        "command": "codesign -vvv /Users/grey/Desktop/ZeroPhoenix.app && du -sh /Users/grey/Desktop/ZeroPhoenix.app"
+      },
+      {
+        "title": "iDeviceActivation.app",
+        "command": "codesign -vvv /Users/grey/Desktop/iDeviceActivation.app 2>&1 && du -sh /Users/grey/Desktop/iDeviceActivation.app 2>&1 || true"
+      }
+    ]
+  },
+  {
+    "id": "combo.ai_ollama_health",
+    "title": "Ollama Daemon, Models & API Probe",
+    "category": "Local AI, Ollama & Models",
+    "summary": "Checks Ollama version, installed models, active VRAM models, and /v1/models JSON.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Version & List",
+        "command": "ollama --version && ollama list"
+      },
+      {
+        "title": "Active VRAM",
+        "command": "ollama ps"
+      },
+      {
+        "title": "OpenAI /v1/models",
+        "command": "curl -s --max-time 3 http://127.0.0.1:11434/v1/models || echo 'Ollama API offline'"
+      }
+    ]
+  },
+  {
+    "id": "combo.usb_apple_android_all",
+    "title": "Connected Apple + Android + Serial Unified Inventory",
+    "category": "USB & Hardware Bus",
+    "summary": "Single-click sweep of every connected mobile and hardware device across all transports.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "USB Hardware",
+        "command": "system_profiler SPUSBDataType | grep -E ':$|Product ID|Vendor ID|Serial Number' | head -n 60"
+      },
+      {
+        "title": "iOS UDIDs",
+        "command": "idevice_id -l || true"
+      },
+      {
+        "title": "ADB Devices",
+        "command": "adb devices -l || true"
+      },
+      {
+        "title": "Fastboot Devices",
+        "command": "fastboot devices -l || true"
+      },
+      {
+        "title": "Serial /dev/cu.*",
+        "command": "ls -la /dev/cu.*"
+      }
+    ]
+  },
+  {
+    "id": "combo.forensics_tcc_quarantine",
+    "title": "TCC Privacy Logs + Quarantine Download Audit",
+    "category": "Forensics & MVT",
+    "summary": "Inspects recent macOS TCC permission events and the 15 newest quarantined downloads.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Recent TCC Logs (10m)",
+        "command": "log show --last 10m --predicate 'subsystem == \"com.apple.TCC\"' --style compact | tail -n 50"
+      },
+      {
+        "title": "Recent Quarantined Downloads",
+        "command": "sqlite3 ~/Library/Preferences/com.apple.LaunchServices.QuarantineEventsV2 'SELECT datetime(LSQuarantineTimeStamp + 978307200, \"unixepoch\", \"localtime\"), LSQuarantineAgentName, LSQuarantineOriginURLString FROM LSQuarantineEvent ORDER BY LSQuarantineTimeStamp DESC LIMIT 15;' 2>&1 || true"
+      }
+    ]
+  },
+  {
+    "id": "combo.perf_io_net_cpu",
+    "title": "Live CPU + Disk I/O + Network Traffic Snapshot",
+    "category": "Performance & Profiling",
+    "summary": "Samples CPU top, disk iostat, and per-process nettop bytes.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Top CPU",
+        "command": "top -l 1 -n 12 -o cpu"
+      },
+      {
+        "title": "Disk I/O",
+        "command": "iostat -d -c 2"
+      },
+      {
+        "title": "Network Bytes",
+        "command": "nettop -P -L 1 -J bytes_in,bytes_out | head -n 25"
+      }
+    ]
+  },
+  {
+    "id": "combo.storage_mobile_assets",
+    "title": "Locate All Firmware, IPA, APK, IPSW & Archives",
+    "category": "Storage, Archives & Disk",
+    "summary": "Scans Desktop and Downloads for mobile packages, images, and build projects.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Mobile Packages & Images",
+        "command": "find /Users/grey/Desktop /Users/grey/Downloads -maxdepth 3 \\( -name '*.ipa' -o -name '*.apk' -o -name '*.ipsw' -o -name '*.img' \\) 2>/dev/null | head -n 50"
+      },
+      {
+        "title": "Build Projects",
+        "command": "find /Users/grey/Desktop -maxdepth 4 \\( -name '*.xcodeproj' -o -name 'Package.swift' -o -name 'CMakeLists.txt' \\) 2>/dev/null | head -n 30"
+      }
+    ]
+  },
+  {
+    "id": "combo.zpx_codebase_stats",
+    "title": "ZeroPhoenix Codebase & Catalog Metrics",
+    "category": "Audit & Telemetry",
+    "summary": "Counts source lines, JSON catalog actions, combos, and git commit history.",
+    "stopOnError": false,
+    "steps": [
+      {
+        "title": "Source Lines",
+        "command": "wc -l /Users/grey/Desktop/ZeroPhoenix/zerophoenix.cpp /Users/grey/Desktop/ZeroPhoenix/ZeroPhoenixGUI.swift /Users/grey/Desktop/ZeroPhoenix/README.md"
+      },
+      {
+        "title": "Git Commits",
+        "command": "git -C /Users/grey/Desktop/ZeroPhoenix log --oneline -n 12"
+      },
+      {
+        "title": "Catalog Sizes",
+        "command": "ls -lh /Users/grey/Desktop/ZeroPhoenix/resources/ 2>/dev/null || true"
+      }
+    ]
+  }
+]

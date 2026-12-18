@@ -23,6 +23,16 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
     case perf = "Performance & Profiling"
     case localAI = "Local AI, Ollama & Models"
     case storage = "Storage, Archives & Disk"
+    case dfuBootrom = "DFU, IOKit & Serial"
+    case xcodeSwift = "Xcode, Swift & Mach-O"
+    case launchdServices = "Launchd, Daemons & XPC"
+    case gpuMetal = "Apple Silicon GPU & Metal"
+    case mediaAudio = "Audio, Video & Imaging"
+    case gitGithub = "Git & GitHub Workflows"
+    case brewPackages = "Homebrew & Toolchains"
+    case pythonNode = "Python, Node & Runtimes"
+    case sysPrefs = "macOS Defaults & Prefs"
+    case kernelSysctl = "Kernel, Sysctl & IOReg"
     case vroot = "VirtualRoot & PTY"
     case system = "Audit & Telemetry"
 
@@ -50,6 +60,16 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .perf: return "speedometer"
         case .localAI: return "brain.head.profile"
         case .storage: return "externaldrive.fill"
+        case .dfuBootrom: return "bolt.horizontal.circle.fill"
+        case .xcodeSwift: return "swift"
+        case .launchdServices: return "server.rack"
+        case .gpuMetal: return "memorychip.fill"
+        case .mediaAudio: return "waveform.circle.fill"
+        case .gitGithub: return "arrow.triangle.branch"
+        case .brewPackages: return "shippingbox.fill"
+        case .pythonNode: return "chevron.left.forwardslash.chevron.right"
+        case .sysPrefs: return "slider.horizontal.3"
+        case .kernelSysctl: return "cpu.fill"
         case .vroot: return "terminal"
         case .system: return "gauge.with.dots.needle.33percent"
         }
@@ -77,6 +97,16 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .perf: return "CPU/VM/swap/memory pressure, iostat, lsof, process sampling, vmmap, heap & benchmarks"
         case .localAI: return "Ollama daemon control, model catalog/pull/stop, modelfile inspect & /v1/models probes"
         case .storage: return "APFS snapshots, df/du, Spotlight, tar/ditto archives, DMG/hdiutil, mdls & dir diffs"
+        case .dfuBootrom: return "DFU/Recovery detection, IOKit IOUSB plane, USB power budgets, serial /dev/cu.* & usbmuxd"
+        case .xcodeSwift: return "Xcode CLT, Swift, Clang, Mach-O otool/nm/lipo, codesign entitlements & ZeroPhoenix builds"
+        case .launchdServices: return "launchctl jobs, LaunchAgents/Daemons, Login Items, XPC apps, top CPU/RAM & limits"
+        case .gpuMetal: return "Apple Silicon AGX GPU cores, Metal/ANE, displays, thermal pressure & Ollama/local LLMs"
+        case .mediaAudio: return "CoreAudio devices, cameras, volume control, screencapture, sips, Spotlight & clipboard"
+        case .gitGithub: return "Git status, commit graphs, branches, remotes, large blobs, fsck & GitHub CLI (gh)"
+        case .brewPackages: return "Homebrew formulae, casks, leaves, outdated checks, services, taps & cache audits"
+        case .pythonNode: return "Python3/pip, Node/npm, Rust/Cargo, Go, Docker containers & SQLite3 runtimes"
+        case .sysPrefs: return "macOS defaults domains, Finder/Dock tweaks, appearance, /Library/Preferences & DNS flush"
+        case .kernelSysctl: return "Darwin XNU sysctl trees, ARMv8/v9 ISA flags, VM/swap & IORegistry hardware planes"
         case .vroot: return "Copy-on-write virtual overlay filesystem & brokered PTY shell execution"
         case .system: return "PropertyBroker authorization audit trail & RED latency telemetry"
         }
@@ -2649,6 +2679,8 @@ enum ZpxThemeId: String, CaseIterable, Identifiable {
     case phoenixEmber = "Phoenix Ember"
     case cyberMatrix = "Cyber Matrix"
     case cobaltStealth = "Cobalt Stealth"
+    case amethystNeon = "Amethyst Neon"
+    case solarizedObsidian = "Solarized Obsidian"
     case titaniumLight = "Titanium Light"
 
     var id: String { rawValue }
@@ -2727,6 +2759,42 @@ struct ZpxTheme {
                 textPrimary: Color(red: 0.95, green: 0.97, blue: 1.00),
                 textSecondary: Color(red: 0.60, green: 0.68, blue: 0.84)
             )
+        case .amethystNeon:
+            return ZpxTheme(
+                id: id,
+                colorScheme: .dark,
+                bgCanvas: Color(red: 0.048, green: 0.032, blue: 0.088),
+                bgSidebar: Color(red: 0.068, green: 0.045, blue: 0.125),
+                bgSurface: Color(red: 0.095, green: 0.065, blue: 0.170),
+                bgElevated: Color(red: 0.132, green: 0.092, blue: 0.228),
+                bgConsole: Color(red: 0.030, green: 0.020, blue: 0.056),
+                border: Color(red: 0.52, green: 0.28, blue: 0.85).opacity(0.48),
+                accent: Color(red: 0.88, green: 0.30, blue: 1.00),
+                accentSecondary: Color(red: 0.08, green: 0.92, blue: 0.96),
+                success: Color(red: 0.22, green: 0.94, blue: 0.66),
+                warning: Color(red: 1.00, green: 0.76, blue: 0.22),
+                danger: Color(red: 1.00, green: 0.28, blue: 0.48),
+                textPrimary: Color(red: 0.96, green: 0.94, blue: 1.00),
+                textSecondary: Color(red: 0.70, green: 0.62, blue: 0.86)
+            )
+        case .solarizedObsidian:
+            return ZpxTheme(
+                id: id,
+                colorScheme: .dark,
+                bgCanvas: Color(red: 0.015, green: 0.085, blue: 0.110),
+                bgSidebar: Color(red: 0.022, green: 0.112, blue: 0.145),
+                bgSurface: Color(red: 0.032, green: 0.145, blue: 0.185),
+                bgElevated: Color(red: 0.048, green: 0.185, blue: 0.235),
+                bgConsole: Color(red: 0.008, green: 0.055, blue: 0.072),
+                border: Color(red: 0.18, green: 0.42, blue: 0.48).opacity(0.55),
+                accent: Color(red: 0.95, green: 0.62, blue: 0.14),
+                accentSecondary: Color(red: 0.16, green: 0.78, blue: 0.74),
+                success: Color(red: 0.52, green: 0.78, blue: 0.20),
+                warning: Color(red: 0.96, green: 0.72, blue: 0.18),
+                danger: Color(red: 0.92, green: 0.28, blue: 0.24),
+                textPrimary: Color(red: 0.93, green: 0.95, blue: 0.92),
+                textSecondary: Color(red: 0.58, green: 0.70, blue: 0.72)
+            )
         case .titaniumLight:
             return ZpxTheme(
                 id: id,
@@ -2763,6 +2831,45 @@ struct CommandHistoryEntry: Identifiable, Hashable {
     let durationMs: Int
 }
 
+
+struct ZpxCatalogActionDTO: Codable {
+    let id: String
+    let category: String
+    let backend: String
+    let title: String
+    let toolName: String
+    let actionFlow: String
+    let expectedOutcome: String
+    let prereqs: String?
+    let arg1Label: String
+    let arg1Placeholder: String
+    let arg2Label: String?
+    let arg2Placeholder: String?
+    let defaultArg1: String
+    let defaultArg2: String
+    let pickerMode: String
+}
+
+struct ZpxComboStep: Identifiable, Codable, Hashable {
+    var id: String = UUID().uuidString
+    var title: String
+    var command: String
+
+    enum CodingKeys: String, CodingKey {
+        case title, command
+    }
+}
+
+struct ZpxComboSpec: Identifiable, Codable, Hashable {
+    var id: String
+    var title: String
+    var category: String
+    var summary: String
+    var stopOnError: Bool
+    var steps: [ZpxComboStep]
+    var isCustom: Bool? = false
+}
+
 @MainActor
 final class ZeroPhoenixRunner: ObservableObject {
     @Published var binaryPath: String
@@ -2784,9 +2891,30 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var isRunning: Bool = false
     @Published var lastExitCode: Int32 = 0
     @Published var lastDurationMs: Int = 0
+    @Published var allTools: [ZpxToolSpec] = kZpxTools
+    @Published var builtInCombos: [ZpxComboSpec] = []
+    @Published var userCombos: [ZpxComboSpec] = []
+    @Published var favoriteToolIds: Set<String> = []
+    @Published var favoritesOnly: Bool = false
     @Published var showSettingsSheet: Bool = false
     @Published var showHostToolsSheet: Bool = false
+    @Published var showCombosSheet: Bool = false
     @Published var wrapConsoleText: Bool = true
+    @Published var telemetrySummary: String = "Loading telemetry…"
+    @Published var comboSearch: String = ""
+    @Published var comboShowBuilder: Bool = false
+    @Published var comboNewTitle: String = ""
+    @Published var comboNewCategory: String = "macOS System & Hardware"
+    @Published var comboNewSummary: String = ""
+    @Published var comboNewStopOnError: Bool = false
+    @Published var comboDraftSteps: [ZpxComboStep] = [
+        ZpxComboStep(title: "Step 1", command: "sw_vers && uptime"),
+        ZpxComboStep(title: "Step 2", command: "df -H /")
+    ]
+    @Published var comboQuickAddTitle: String = ""
+    @Published var comboQuickAddCmd: String = ""
+
+    var allCombos: [ZpxComboSpec] { userCombos + builtInCombos }
 
     // Live Host PATH Binaries (unlocks 1,000+ installed CLI tools)
     @Published var hostBinaries: [HostBinaryItem] = []
@@ -2864,7 +2992,222 @@ final class ZeroPhoenixRunner: ObservableObject {
             self.workspaceDir = desktopDir
         }
         self.statePath = fm.temporaryDirectory.appendingPathComponent("zerophoenix_gui_cpg.snap").path
+        loadFavorites()
+        loadCatalogActions()
+        loadAllCombos()
         scanHostBinaries()
+        refreshTelemetry()
+        self.outputText = "ZeroPhoenix v2.0 Command Deck ready — \(allTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems · \(allCombos.count) Combo Pipelines · \(hostBinaries.count) live host binaries (Unrestricted Mode ON)."
+    }
+
+    private var userCombosURL: URL {
+        let appSup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        let dir = appSup.appendingPathComponent("ZeroPhoenix", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("user_combos.json")
+    }
+
+    func loadFavorites() {
+        if let arr = UserDefaults.standard.stringArray(forKey: "zpx_favorite_tool_ids") {
+            favoriteToolIds = Set(arr)
+        }
+    }
+
+    func toggleFavorite(_ toolId: String) {
+        if favoriteToolIds.contains(toolId) {
+            favoriteToolIds.remove(toolId)
+        } else {
+            favoriteToolIds.insert(toolId)
+        }
+        UserDefaults.standard.set(Array(favoriteToolIds), forKey: "zpx_favorite_tool_ids")
+    }
+
+    func loadCatalogActions() {
+        let fm = FileManager.default
+        let candidates: [URL?] = [
+            Bundle.main.url(forResource: "zpx_actions_catalog", withExtension: "json"),
+            URL(fileURLWithPath: "/Users/grey/Desktop/ZeroPhoenix/resources/zpx_actions_catalog.json")
+        ]
+        guard let url = candidates.compactMap({ $0 }).first(where: { fm.fileExists(atPath: $0.path) }),
+              let data = try? Data(contentsOf: url),
+              let dtos = try? JSONDecoder().decode([ZpxCatalogActionDTO].self, from: data) else {
+            self.allTools = kZpxTools
+            return
+        }
+        var merged = kZpxTools
+        var existingIds = Set(merged.map { $0.id })
+        for d in dtos {
+            guard !existingIds.contains(d.id) else { continue }
+            existingIds.insert(d.id)
+            let cat = ZpxCategory(rawValue: d.category) ?? .devBin
+            let backend: ZpxBackend
+            switch d.backend {
+            case "zerophoenix": backend = .zerophoenix
+            case "omnirescue": backend = .omnirescue
+            case "adb": backend = .adb
+            case "fastboot": backend = .fastboot
+            default: backend = .shell
+            }
+            let picker: ZpxArg1PickerMode
+            switch d.pickerMode {
+            case "directory": picker = .directory
+            case "file": picker = .file
+            default: picker = .none
+            }
+            merged.append(ZpxToolSpec(
+                id: d.id,
+                category: cat,
+                backend: backend,
+                title: d.title,
+                toolName: d.toolName,
+                actionFlow: d.actionFlow,
+                expectedOutcome: d.expectedOutcome,
+                prereqs: d.prereqs,
+                arg1Label: d.arg1Label,
+                arg1Placeholder: d.arg1Placeholder,
+                arg2Label: d.arg2Label,
+                arg2Placeholder: d.arg2Placeholder,
+                defaultArg1: d.defaultArg1,
+                defaultArg2: d.defaultArg2,
+                pickerMode: picker
+            ))
+        }
+        self.allTools = merged
+    }
+
+    func loadAllCombos() {
+        let fm = FileManager.default
+        let candidates: [URL?] = [
+            Bundle.main.url(forResource: "zpx_combos", withExtension: "json"),
+            URL(fileURLWithPath: "/Users/grey/Desktop/ZeroPhoenix/resources/zpx_combos.json")
+        ]
+        if let url = candidates.compactMap({ $0 }).first(where: { fm.fileExists(atPath: $0.path) }),
+           let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode([ZpxComboSpec].self, from: data) {
+            self.builtInCombos = decoded
+        }
+        if let udata = try? Data(contentsOf: userCombosURL),
+           let udecoded = try? JSONDecoder().decode([ZpxComboSpec].self, from: udata) {
+            self.userCombos = udecoded
+        }
+    }
+
+    func saveCustomCombo(_ combo: ZpxComboSpec) {
+        var c = combo
+        c.isCustom = true
+        if let idx = userCombos.firstIndex(where: { $0.id == c.id }) {
+            userCombos[idx] = c
+        } else {
+            userCombos.insert(c, at: 0)
+        }
+        if let data = try? JSONEncoder().encode(userCombos) {
+            try? data.write(to: userCombosURL)
+        }
+    }
+
+    func deleteCustomCombo(_ combo: ZpxComboSpec) {
+        userCombos.removeAll { $0.id == combo.id }
+        if let data = try? JSONEncoder().encode(userCombos) {
+            try? data.write(to: userCombosURL)
+        }
+    }
+
+    func refreshTelemetry() {
+        let ptDir = platformToolsDir
+        DispatchQueue.global(qos: .utility).async {
+            let cmd = """
+            PATH="\(ptDir):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+            LOAD=$(sysctl -n vm.loadavg 2>/dev/null | awk '{print $2}')
+            DISK=$(df -H / 2>/dev/null | awk 'NR==2 {print $4}')
+            IOS=$(idevice_id -l 2>/dev/null | grep -c . || true)
+            ADB=$(adb devices 2>/dev/null | awk 'NR>1 && $2=="device"{c++} END{print c+0}')
+            echo "Load ${LOAD:-?} · Free ${DISK:-?} · iOS ${IOS:-0} · ADB ${ADB:-0}"
+            """
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/bash")
+            p.arguments = ["-c", cmd]
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = Pipe()
+            try? p.run()
+            p.waitUntilExit()
+            let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
+                .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Ready"
+            DispatchQueue.main.async {
+                self.telemetrySummary = out.isEmpty ? "Ready" : out
+            }
+        }
+    }
+
+    func runCombo(_ combo: ZpxComboSpec) {
+        guard !isRunning else { return }
+        isRunning = true
+        let cwd = workspaceDir
+        let ptDir = platformToolsDir
+        let unres = unrestrictedMode
+        let totalStart = Date()
+        outputText = "▶ Running Combo: \(combo.title) (\(combo.steps.count) steps)\n"
+        DispatchQueue.global(qos: .userInitiated).async {
+            var accumulated = "▶ COMBO: \(combo.title) — \(combo.summary)\n"
+            var overallCode: Int32 = 0
+            for (idx, step) in combo.steps.enumerated() {
+                let stepStart = Date()
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/bin/bash")
+                proc.arguments = ["-lc", step.command]
+                proc.currentDirectoryURL = URL(fileURLWithPath: cwd)
+                var env = ProcessInfo.processInfo.environment
+                env["PATH"] = "\(ptDir):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+                env["ZPX_UNRESTRICTED"] = unres ? "1" : "0"
+                proc.environment = env
+                let outPipe = Pipe()
+                let errPipe = Pipe()
+                proc.standardOutput = outPipe
+                proc.standardError = errPipe
+                var stepOut = ""
+                var code: Int32 = 0
+                do {
+                    try proc.run()
+                    let o = outPipe.fileHandleForReading.readDataToEndOfFile()
+                    let e = errPipe.fileHandleForReading.readDataToEndOfFile()
+                    proc.waitUntilExit()
+                    code = proc.terminationStatus
+                    stepOut = (String(data: o, encoding: .utf8) ?? "") + (String(data: e, encoding: .utf8) ?? "")
+                } catch {
+                    code = -1
+                    stepOut = "Error: \(error.localizedDescription)"
+                }
+                let stepMs = Int(Date().timeIntervalSince(stepStart) * 1000)
+                if code != 0 { overallCode = code }
+                let trimmed = stepOut.trimmingCharacters(in: .whitespacesAndNewlines)
+                accumulated += "\n═══ [STEP \(idx + 1)/\(combo.steps.count)] \(step.title) (\(stepMs)ms · exit \(code)) ═══\n"
+                accumulated += trimmed.isEmpty ? "(no output)\n" : "\(trimmed)\n"
+                let snapshot = accumulated
+                DispatchQueue.main.async {
+                    self.outputText = snapshot
+                }
+                if combo.stopOnError && code != 0 {
+                    accumulated += "\n⛔ Stopped early on step \(idx + 1) (stopOnError enabled).\n"
+                    break
+                }
+            }
+            let totalMs = Int(Date().timeIntervalSince(totalStart) * 1000)
+            let finalText = accumulated + "\n✓ Combo finished in \(totalMs)ms (exit \(overallCode))."
+            DispatchQueue.main.async {
+                self.outputText = finalText
+                self.lastExitCode = overallCode
+                self.lastDurationMs = totalMs
+                self.isRunning = false
+                self.commandHistory.insert(CommandHistoryEntry(
+                    label: "Combo: \(combo.title)",
+                    command: combo.steps.map { $0.command }.joined(separator: " && "),
+                    exitCode: overallCode,
+                    durationMs: totalMs
+                ), at: 0)
+                if self.commandHistory.count > 40 { self.commandHistory.removeLast() }
+            }
+        }
     }
 
     func scanHostBinaries() {
@@ -2931,7 +3274,7 @@ final class ZeroPhoenixRunner: ObservableObject {
 
     func selectCategory(_ category: ZpxCategory) {
         selectedCategory = category
-        if let first = kZpxTools.first(where: { $0.category == category }) {
+        if let first = allTools.first(where: { $0.category == category }) {
             selectTool(first)
         }
     }
@@ -3277,6 +3620,242 @@ struct HostToolsSheetView: View {
     }
 }
 
+
+struct CombosSheetView: View {
+    @ObservedObject var runner: ZeroPhoenixRunner
+    @Environment(\.dismiss) private var dismiss
+
+    var filteredCombos: [ZpxComboSpec] {
+        let q = runner.comboSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if q.isEmpty { return runner.allCombos }
+        return runner.allCombos.filter {
+            $0.title.lowercased().contains(q)
+                || $0.category.lowercased().contains(q)
+                || $0.summary.lowercased().contains(q)
+                || $0.steps.contains { $0.title.lowercased().contains(q) || $0.command.lowercased().contains(q) }
+        }
+    }
+
+    var body: some View {
+        let t = runner.theme
+        VStack(spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Combo Actions & Multi-Step Pipelines")
+                        .font(.title3.bold())
+                        .foregroundStyle(t.textPrimary)
+                    Text("\(runner.allCombos.count) ready-to-run multi-step combos (\(runner.userCombos.count) custom) — execute chains in one click")
+                        .font(.caption)
+                        .foregroundStyle(t.textSecondary)
+                }
+                Spacer()
+                Button {
+                    runner.comboShowBuilder.toggle()
+                } label: {
+                    Label(runner.comboShowBuilder ? "Back to Combos" : "+ New Custom Combo", systemImage: runner.comboShowBuilder ? "list.bullet" : "plus.circle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(t.accent)
+                        .foregroundStyle(.white)
+                        .cornerRadius(7)
+                }
+                .buttonStyle(.plain)
+
+                Button("Close") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+
+            if runner.comboShowBuilder {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Build Custom Combo Pipeline")
+                            .font(.headline)
+                            .foregroundStyle(t.accent)
+                        HStack(spacing: 8) {
+                            TextField("Combo Title (e.g. Morning Device & Git Sweep)", text: $runner.comboNewTitle)
+                                .textFieldStyle(.roundedBorder)
+                            Picker("Category", selection: $runner.comboNewCategory) {
+                                ForEach(ZpxCategory.allCases) { c in
+                                    Text(c.rawValue).tag(c.rawValue)
+                                }
+                            }
+                            .frame(width: 230)
+                        }
+                        TextField("Short description of what this combo accomplishes", text: $runner.comboNewSummary)
+                            .textFieldStyle(.roundedBorder)
+                        Toggle("Stop chain immediately if a step exits non-zero", isOn: $runner.comboNewStopOnError)
+                            .font(.caption)
+
+                        Divider()
+                        Text("Pipeline Steps (\(runner.comboDraftSteps.count))")
+                            .font(.subheadline.bold())
+                            .foregroundStyle(t.textPrimary)
+
+                        ForEach(Array(runner.comboDraftSteps.enumerated()), id: \.element.id) { idx, _ in
+                            HStack(spacing: 8) {
+                                Text("#\(idx + 1)")
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(t.accentSecondary)
+                                    .frame(width: 28)
+                                TextField("Step title", text: $runner.comboDraftSteps[idx].title)
+                                    .textFieldStyle(.roundedBorder)
+                                    .frame(width: 170)
+                                TextField("Shell command", text: $runner.comboDraftSteps[idx].command)
+                                    .textFieldStyle(.roundedBorder)
+                                    .font(.system(.caption, design: .monospaced))
+                                Button {
+                                    if runner.comboDraftSteps.count > 1 { runner.comboDraftSteps.remove(at: idx) }
+                                } label: {
+                                    Image(systemName: "trash").foregroundStyle(t.danger)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+
+                        HStack(spacing: 8) {
+                            TextField("New step label", text: $runner.comboQuickAddTitle)
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 170)
+                            TextField("Shell / adb / fastboot / idevice command", text: $runner.comboQuickAddCmd)
+                                .textFieldStyle(.roundedBorder)
+                                .font(.system(.caption, design: .monospaced))
+                            Button("Add Step") {
+                                let cmd = runner.comboQuickAddCmd.trimmingCharacters(in: .whitespacesAndNewlines)
+                                guard !cmd.isEmpty else { return }
+                                let lbl = runner.comboQuickAddTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                                runner.comboDraftSteps.append(ZpxComboStep(title: lbl.isEmpty ? "Step \(runner.comboDraftSteps.count + 1)" : lbl, command: cmd))
+                                runner.comboQuickAddTitle = ""
+                                runner.comboQuickAddCmd = ""
+                            }
+                            .buttonStyle(.bordered)
+                        }
+
+                        HStack {
+                            Spacer()
+                            Button("Save Custom Combo") {
+                                let title = runner.comboNewTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                                let validSteps = runner.comboDraftSteps.filter { !$0.command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                                guard !title.isEmpty, !validSteps.isEmpty else { return }
+                                let combo = ZpxComboSpec(
+                                    id: "custom.\(UUID().uuidString.prefix(8))",
+                                    title: title,
+                                    category: runner.comboNewCategory,
+                                    summary: runner.comboNewSummary.isEmpty ? "Custom \(validSteps.count)-step combo" : runner.comboNewSummary,
+                                    stopOnError: runner.comboNewStopOnError,
+                                    steps: validSteps,
+                                    isCustom: true
+                                )
+                                runner.saveCustomCombo(combo)
+                                runner.comboNewTitle = ""
+                                runner.comboNewSummary = ""
+                                runner.comboShowBuilder = false
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(t.accent)
+                        }
+                    }
+                    .padding(12)
+                    .background(t.bgSurface)
+                    .cornerRadius(10)
+                }
+            } else {
+                TextField("Filter \(runner.allCombos.count) combos by name, subsystem, or command…", text: $runner.comboSearch)
+                    .textFieldStyle(.roundedBorder)
+
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(filteredCombos) { combo in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack(spacing: 6) {
+                                            Text(combo.title)
+                                                .font(.system(size: 13, weight: .bold))
+                                                .foregroundStyle(t.textPrimary)
+                                            if combo.isCustom == true {
+                                                Text("CUSTOM")
+                                                    .font(.system(size: 9, weight: .black, design: .monospaced))
+                                                    .padding(.horizontal, 5)
+                                                    .padding(.vertical, 2)
+                                                    .background(t.accent.opacity(0.22))
+                                                    .foregroundStyle(t.accent)
+                                                    .cornerRadius(4)
+                                            }
+                                            Text("\(combo.steps.count) STEPS")
+                                                .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                                .padding(.horizontal, 5)
+                                                .padding(.vertical, 2)
+                                                .background(t.accentSecondary.opacity(0.18))
+                                                .foregroundStyle(t.accentSecondary)
+                                                .cornerRadius(4)
+                                        }
+                                        Text("\(combo.category) · \(combo.summary)")
+                                            .font(.caption)
+                                            .foregroundStyle(t.textSecondary)
+                                    }
+                                    Spacer()
+                                    if combo.isCustom == true {
+                                        Button {
+                                            runner.deleteCustomCombo(combo)
+                                        } label: {
+                                            Image(systemName: "trash")
+                                                .foregroundStyle(t.danger)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .padding(.trailing, 6)
+                                    }
+                                    Button {
+                                        dismiss()
+                                        runner.runCombo(combo)
+                                    } label: {
+                                        Label("Run Combo", systemImage: "play.fill")
+                                            .font(.system(size: 11, weight: .bold))
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 6)
+                                            .background(t.accent)
+                                            .foregroundStyle(.white)
+                                            .cornerRadius(7)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    ForEach(Array(combo.steps.enumerated()), id: \.element.id) { idx, st in
+                                        HStack(spacing: 6) {
+                                            Text("\(idx + 1).")
+                                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(t.accent)
+                                            Text(st.title)
+                                                .font(.system(size: 11, weight: .semibold))
+                                                .foregroundStyle(t.textPrimary.opacity(0.9))
+                                            Text(st.command)
+                                                .font(.system(size: 10, design: .monospaced))
+                                                .foregroundStyle(t.textSecondary)
+                                                .lineLimit(1)
+                                        }
+                                    }
+                                }
+                                .padding(8)
+                                .background(t.bgConsole.opacity(0.75))
+                                .cornerRadius(6)
+                            }
+                            .padding(10)
+                            .background(t.bgSurface)
+                            .overlay(RoundedRectangle(cornerRadius: 9).stroke(t.border, lineWidth: 1))
+                            .cornerRadius(9)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(18)
+        .frame(width: 820, height: 600)
+        .background(t.bgCanvas)
+        .preferredColorScheme(t.colorScheme)
+    }
+}
+
 struct SettingsSheetView: View {
     @ObservedObject var runner: ZeroPhoenixRunner
     @Environment(\.dismiss) private var dismiss
@@ -3354,13 +3933,17 @@ struct ContentView: View {
     @ObservedObject var runner: ZeroPhoenixRunner
 
     var filteredTools: [ZpxToolSpec] {
+        let base = runner.favoritesOnly
+            ? runner.allTools.filter { runner.favoriteToolIds.contains($0.id) }
+            : runner.allTools
         let q = runner.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if q.isEmpty {
-            return kZpxTools.filter { $0.category == runner.selectedCategory }
+            return runner.favoritesOnly ? base : base.filter { $0.category == runner.selectedCategory }
         }
-        return kZpxTools.filter {
+        return base.filter {
             $0.title.lowercased().contains(q)
                 || $0.toolName.lowercased().contains(q)
+                || $0.defaultArg1.lowercased().contains(q)
                 || $0.actionFlow.lowercased().contains(q)
                 || $0.expectedOutcome.lowercased().contains(q)
         }
@@ -3413,7 +3996,7 @@ struct ContentView: View {
                     LazyVStack(spacing: 3) {
                         ForEach(ZpxCategory.allCases) { category in
                             let isSelected = runner.selectedCategory == category && runner.searchQuery.isEmpty
-                            let count = kZpxTools.filter { $0.category == category }.count
+                            let count = runner.allTools.filter { $0.category == category }.count
                             Button {
                                 runner.searchQuery = ""
                                 runner.selectCategory(category)
@@ -3456,6 +4039,49 @@ struct ContentView: View {
 
                 Rectangle().fill(t.border).frame(height: 1)
 
+                VStack(spacing: 6) {
+                    Button {
+                        runner.showCombosSheet = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "bolt.circle.fill")
+                                .foregroundStyle(t.accent)
+                            Text("Combo Pipelines (\(runner.allCombos.count))")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(t.textPrimary)
+                            Spacer()
+                            Image(systemName: "play.fill")
+                                .font(.caption2)
+                                .foregroundStyle(t.accent)
+                        }
+                        .padding(9)
+                        .background(t.accent.opacity(0.14))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.accent.opacity(0.55), lineWidth: 1))
+                        .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        runner.favoritesOnly.toggle()
+                    } label: {
+                        HStack {
+                            Image(systemName: runner.favoritesOnly ? "star.fill" : "star")
+                                .foregroundStyle(t.warning)
+                            Text(runner.favoritesOnly ? "Showing Favorites (\(runner.favoriteToolIds.count))" : "Pinned Favorites (\(runner.favoriteToolIds.count))")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(t.textPrimary)
+                            Spacer()
+                        }
+                        .padding(8)
+                        .background(runner.favoritesOnly ? t.warning.opacity(0.18) : t.bgElevated)
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(runner.favoritesOnly ? t.warning.opacity(0.6) : t.border, lineWidth: 1))
+                        .cornerRadius(8)
+                    }
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 8)
+                .padding(.top, 8)
+
                 Button {
                     runner.showHostToolsSheet = true
                 } label: {
@@ -3492,7 +4118,7 @@ struct ContentView: View {
                         Image(systemName: "magnifyingglass")
                             .foregroundStyle(t.accent)
                             .font(.caption)
-                        TextField("Search \(kZpxTools.count) actions or outcomes…", text: $runner.searchQuery)
+                        TextField("Search \(runner.allTools.count) actions or commands…", text: $runner.searchQuery)
                             .textFieldStyle(.plain)
                             .font(.system(size: 12))
                             .foregroundStyle(t.textPrimary)
@@ -3529,6 +4155,14 @@ struct ContentView: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     HStack(alignment: .top, spacing: 6) {
+                                        Button {
+                                            runner.toggleFavorite(tool.id)
+                                        } label: {
+                                            Image(systemName: runner.favoriteToolIds.contains(tool.id) ? "star.fill" : "star")
+                                                .font(.system(size: 10))
+                                                .foregroundStyle(runner.favoriteToolIds.contains(tool.id) ? t.warning : t.textSecondary.opacity(0.55))
+                                        }
+                                        .buttonStyle(.plain)
                                         Text(tool.title)
                                             .font(.system(size: 12, weight: .bold))
                                             .foregroundStyle(isSelected ? t.textPrimary : t.textPrimary.opacity(0.9))
@@ -3580,8 +4214,8 @@ struct ContentView: View {
                 HStack(spacing: 8) {
                     Menu {
                         ForEach(ZpxCategory.allCases) { cat in
-                            Menu("\(cat.rawValue) (\(kZpxTools.filter { $0.category == cat }.count))") {
-                                ForEach(kZpxTools.filter { $0.category == cat }) { tool in
+                            Menu("\(cat.rawValue) (\(runner.allTools.filter { $0.category == cat }.count))") {
+                                ForEach(runner.allTools.filter { $0.category == cat }.prefix(45)) { tool in
                                     Button("\(tool.title)  →  \(tool.expectedOutcome)") {
                                         runner.selectTool(tool)
                                     }
@@ -3592,7 +4226,7 @@ struct ContentView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "line.3.horizontal.decrease.circle.fill")
                                 .foregroundStyle(t.accent)
-                            Text("Catalog (\(kZpxTools.count))")
+                            Text("Catalog (\(runner.allTools.count))")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(t.textPrimary)
                         }
@@ -3637,6 +4271,44 @@ struct ContentView: View {
                         .foregroundStyle(runner.unrestrictedMode ? t.success : t.warning)
                         .overlay(Capsule().stroke((runner.unrestrictedMode ? t.success : t.warning).opacity(0.6), lineWidth: 1))
                         .clipShape(Capsule())
+
+                    Button {
+                        runner.showCombosSheet = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "bolt.fill")
+                                .foregroundStyle(t.accent)
+                            Text("Combos (\(runner.allCombos.count))")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(t.textPrimary)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 6)
+                        .background(t.bgElevated)
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.accent.opacity(0.5), lineWidth: 1))
+                        .cornerRadius(7)
+                    }
+                    .buttonStyle(.plain)
+
+                    Button {
+                        runner.refreshTelemetry()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "waveform.path.ecg")
+                                .foregroundStyle(t.accentSecondary)
+                            Text(runner.telemetrySummary)
+                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                                .foregroundStyle(t.textSecondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(t.bgSurface)
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
+                        .cornerRadius(7)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Click to refresh live CPU load, free disk, and connected iOS/ADB device counts")
 
                     Spacer()
 
@@ -3883,6 +4555,9 @@ struct ContentView: View {
         .sheet(isPresented: $runner.showHostToolsSheet) {
             HostToolsSheetView(runner: runner)
         }
+        .sheet(isPresented: $runner.showCombosSheet) {
+            CombosSheetView(runner: runner)
+        }
     }
 }
 
@@ -3893,7 +4568,7 @@ struct ZeroPhoenixApp: App {
 
     private func categoryMenu(_ cat: ZpxCategory) -> some View {
         Menu(cat.rawValue) {
-            ForEach(kZpxTools.filter { $0.category == cat }) { tool in
+            ForEach(runner.allTools.filter { $0.category == cat }.prefix(45)) { tool in
                 Button("\(tool.title)  →  \(tool.expectedOutcome)") {
                     runner.selectTool(tool)
                 }
