@@ -85,6 +85,10 @@ if [[ -f "${SCRIPT_DIR}/ios_misagent_helper.sh" ]]; then
   cp -f "${SCRIPT_DIR}/ios_misagent_helper.sh" "${RESOURCES_DIR}/ios_misagent_helper.sh"
   chmod +x "${RESOURCES_DIR}/ios_misagent_helper.sh"
 fi
+if [[ -f "${SCRIPT_DIR}/devicectl_helper.sh" ]]; then
+  cp -f "${SCRIPT_DIR}/devicectl_helper.sh" "${RESOURCES_DIR}/devicectl_helper.sh"
+  chmod +x "${RESOURCES_DIR}/devicectl_helper.sh"
+fi
 if [[ -f "${SCRIPT_DIR}/permission_helper.sh" ]]; then
   cp -f "${SCRIPT_DIR}/permission_helper.sh" "${RESOURCES_DIR}/permission_helper.sh"
   chmod +x "${RESOURCES_DIR}/permission_helper.sh"

@@ -3235,6 +3235,13 @@ final class ZeroPhoenixRunner: ObservableObject {
         if let binDir = Bundle.main.executableURL?.deletingLastPathComponent().path {
             prefixes.append(binDir)
         }
+        for xcodeDev in ["/Applications/Xcode.app/Contents/Developer", "/Applications/Xcode-beta.app/Contents/Developer"] {
+            if FileManager.default.isExecutableFile(atPath: xcodeDev + "/usr/bin/devicectl") {
+                if env["DEVELOPER_DIR"] == nil { env["DEVELOPER_DIR"] = xcodeDev }
+                prefixes.append(xcodeDev + "/usr/bin")
+                break
+            }
+        }
         prefixes.append(contentsOf: [ptDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"])
         let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = prefixes.joined(separator: ":") + ":" + currentPath
@@ -3757,14 +3764,14 @@ final class ZeroPhoenixRunner: ObservableObject {
                 let finalData = streamBuf.finalize(tail: tail)
                 let wasCancelled = control.clearIfMatches(process)
 
-                var text = String(data: finalData, encoding: .utf8) ?? String(decoding: finalData, as: UTF8.self)
-                if wasCancelled {
-                    text += (text.isEmpty ? "" : "\n") + "⛔ Process stopped by user."
-                }
+                let rawText = String(data: finalData, encoding: .utf8) ?? String(decoding: finalData, as: UTF8.self)
+                let finalOutputText = wasCancelled
+                    ? rawText + (rawText.isEmpty ? "" : "\n") + "⛔ Process stopped by user."
+                    : rawText
                 let status = process.terminationStatus
                 let elapsedMs = Int(Date().timeIntervalSince(startTime) * 1000)
                 await MainActor.run {
-                    self.outputText = text.isEmpty ? "(no output)" : text
+                    self.outputText = finalOutputText.isEmpty ? "(no output)" : finalOutputText
                     self.lastExitCode = status
                     self.lastDurationMs = elapsedMs
                     self.isRunning = false
