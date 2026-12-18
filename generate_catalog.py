@@ -692,8 +692,8 @@ NET_EXTRA = [
     ("net_ping_8888", "Latency Test (ping 8.8.8.8)", "ping -c 4 8.8.8.8", "Measures RTT and packet loss to Google 8.8.8.8."),
     ("net_dig_google", "DNS Lookup Test (dig google.com)", "dig +stats google.com A AAAA", "Tests live DNS resolution and query latency."),
     ("net_dig_github", "DNS Lookup Test (dig github.com)", "dig +stats github.com A", "Tests DNS resolution for github.com."),
-    ("net_tls_github", "Inspect GitHub TLS Certificate Chain", "echo | openssl s_client -servername github.com -connect github.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates", "Verifies TLS cert subject, issuer, and expiry."),
-    ("net_tls_apple", "Inspect Apple TLS Certificate Chain", "echo | openssl s_client -servername apple.com -connect apple.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates", "Verifies apple.com TLS certificate chain."),
+    ("net_tls_github", "Inspect GitHub TLS Certificate Chain", "echo | /usr/bin/timeout 8 openssl s_client -servername github.com -connect github.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates", "Verifies TLS cert subject, issuer, and expiry."),
+    ("net_tls_apple", "Inspect Apple TLS Certificate Chain", "echo | /usr/bin/timeout 8 openssl s_client -servername apple.com -connect apple.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates", "Verifies apple.com TLS certificate chain."),
     ("net_iface_stats", "Interface Packet & Error Counters", "netstat -ib | head -n 40", "Shows RX/TX packets, bytes, errors, and drops per interface."),
     ("net_pf_status", "Packet Filter (pf) Firewall Info", "pfctl -s info 2>&1 || true", "Shows macOS pf firewall state (if permitted)."),
     ("net_alf_status", "Application Firewall Status (socketfilterfw)", "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate --getstealthmode --getblockall", "Checks macOS Application Firewall global and stealth mode."),
@@ -1192,9 +1192,9 @@ combos = [
         "summary": "Queries fastboot device list, active/inactive A/B slot health, bootloader unlock state, and super partition metadata.",
         "stopOnError": False,
         "steps": [
-            {"title": "Fastboot Devices", "command": "fastboot devices -l"},
-            {"title": "Bootloader & Unlock State", "command": "for v in product serialno version-bootloader unlocked secure current-slot slot-count is-userspace; do fastboot getvar \"$v\" 2>&1; done"},
-            {"title": "A/B Slot Health", "command": "for v in slot-successful:a slot-successful:b slot-unbootable:a slot-unbootable:b slot-retry-count:a slot-retry-count:b; do fastboot getvar \"$v\" 2>&1; done"},
+            {"title": "Fastboot Devices", "command": "/usr/bin/timeout 5 fastboot devices -l"},
+            {"title": "Bootloader & Unlock State", "command": "for v in product serialno version-bootloader unlocked secure current-slot slot-count is-userspace; do /usr/bin/timeout 3 fastboot getvar \"$v\" 2>&1; done"},
+            {"title": "A/B Slot Health", "command": "for v in slot-successful:a slot-successful:b slot-unbootable:a slot-unbootable:b slot-retry-count:a slot-retry-count:b; do /usr/bin/timeout 3 fastboot getvar \"$v\" 2>&1; done"},
         ],
     },
     {
@@ -1232,7 +1232,7 @@ combos = [
             {"title": "USB Bus Overview", "command": "system_profiler SPUSBDataType | grep -E ':$|Product ID|Vendor ID|Serial Number|Speed' | head -n 80"},
             {"title": "OmniRescue Probe", "command": "/Users/grey/Desktop/ZeroPhoenix.app/Contents/MacOS/omnirescue --help | head -n 30"},
             {"title": "ADB Devices", "command": "adb devices -l"},
-            {"title": "Fastboot Devices", "command": "fastboot devices -l"},
+            {"title": "Fastboot Devices", "command": "/usr/bin/timeout 5 fastboot devices -l"},
             {"title": "iOS USB Devices", "command": "idevice_id -l || true"},
         ],
     },
@@ -1289,7 +1289,7 @@ combos = [
             {"title": "DNS Resolvers", "command": "scutil --dns | grep -E 'nameserver|domain' | head -n 30"},
             {"title": "Listening TCP Ports", "command": "lsof -nP -iTCP -sTCP:LISTEN"},
             {"title": "ARP LAN Neighbors", "command": "arp -a"},
-            {"title": "Connectivity & Latency", "command": "ping -c 3 1.1.1.1 && dig +short github.com"},
+            {"title": "Connectivity & Latency", "command": "ping -c 3 -W 2000 -t 6 1.1.1.1 && dig +time=3 +tries=1 +short github.com"},
         ],
     },
     {
@@ -1405,9 +1405,9 @@ combos = [
         "summary": "Verifies live TLS certificate chains and expiration dates for github.com, apple.com, and google.com.",
         "stopOnError": False,
         "steps": [
-            {"title": "github.com TLS Cert", "command": "echo | openssl s_client -servername github.com -connect github.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"},
-            {"title": "apple.com TLS Cert", "command": "echo | openssl s_client -servername apple.com -connect apple.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"},
-            {"title": "google.com TLS Cert", "command": "echo | openssl s_client -servername google.com -connect google.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"},
+            {"title": "github.com TLS Cert", "command": "echo | /usr/bin/timeout 8 openssl s_client -servername github.com -connect github.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"},
+            {"title": "apple.com TLS Cert", "command": "echo | /usr/bin/timeout 8 openssl s_client -servername apple.com -connect apple.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"},
+            {"title": "google.com TLS Cert", "command": "echo | /usr/bin/timeout 8 openssl s_client -servername google.com -connect google.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"},
         ],
     },
     {
@@ -1477,7 +1477,7 @@ EXTRA_COMBOS = [
         ("Before df -h", "adb shell df -h"), ("Trim Caches", "adb shell pm trim-caches 512M"), ("After df -h", "adb shell df -h")
     ]),
     ("combo.macos_dns_reset_verify", "Flush macOS DNS & Verify Resolution", "Network & RF Diagnostics", "Flushes local DNS cache and tests resolution for apple.com and github.com.", [
-        ("Flush DNS", "dscacheutil -flushcache && echo 'Flushed'"), ("Active Resolvers", "scutil --dns | grep nameserver | head -n 10"), ("Verify Lookup", "dig +short apple.com github.com")
+        ("Flush DNS", "dscacheutil -flushcache && echo 'Flushed'"), ("Active Resolvers", "scutil --dns | grep nameserver | head -n 10"), ("Verify Lookup", "dig +time=3 +tries=1 +short apple.com github.com")
     ]),
     ("combo.macos_wifi_deep", "macOS Wi-Fi Radio, IP, Router & Saved SSIDs", "Network & RF Diagnostics", "Audits en0 Wi-Fi SSID, IP/router, MAC, MTU, and saved preferred networks.", [
         ("Current SSID & IP", "networksetup -getairportnetwork en0 && networksetup -getinfo Wi-Fi"), ("MAC & MTU", "networksetup -getmacaddress en0 && networksetup -getMTU en0"), ("Saved Networks", "networksetup -listpreferredwirelessnetworks en0 | head -n 30")
@@ -1519,7 +1519,7 @@ EXTRA_COMBOS = [
         ("USB Hardware", "system_profiler SPUSBDataType | grep -E ':$|Product ID|Vendor ID|Serial Number' | head -n 60"),
         ("iOS UDIDs", "idevice_id -l || true"),
         ("ADB Devices", "adb devices -l || true"),
-        ("Fastboot Devices", "fastboot devices -l || true"),
+        ("Fastboot Devices", "/usr/bin/timeout 5 fastboot devices -l || true"),
         ("Serial /dev/cu.*", "ls -la /dev/cu.*")
     ]),
     ("combo.forensics_tcc_quarantine", "TCC Privacy Logs + Quarantine Download Audit", "Forensics & MVT", "Inspects recent macOS TCC permission events and the 15 newest quarantined downloads.", [

@@ -48,6 +48,14 @@ cat > "${CONTENTS}/Info.plist" << 'PLIST'
   <string>ZeroPhoenix accesses your Downloads folder to locate platform-tools and firmware packages.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>ZeroPhoenix connects to local LLM servers and network-paired iOS devices.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>ZeroPhoenix accesses your Documents folder to read and export firmware, IPA, and provisioning files.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>ZeroPhoenix accesses removable USB drives and SD cards for firmware flashing and diagnostics.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>ZeroPhoenix accesses mounted network volumes when inspecting or backing up project workspaces.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>ZeroPhoenix inspects Bluetooth adapters and paired devices during RF and hardware diagnostics.</string>
 </dict>
 </plist>
 PLIST

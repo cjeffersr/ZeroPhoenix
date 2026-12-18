@@ -137,15 +137,15 @@
     "steps": [
       {
         "title": "Fastboot Devices",
-        "command": "fastboot devices -l"
+        "command": "/usr/bin/timeout 5 fastboot devices -l"
       },
       {
         "title": "Bootloader & Unlock State",
-        "command": "for v in product serialno version-bootloader unlocked secure current-slot slot-count is-userspace; do fastboot getvar \"$v\" 2>&1; done"
+        "command": "for v in product serialno version-bootloader unlocked secure current-slot slot-count is-userspace; do /usr/bin/timeout 3 fastboot getvar \"$v\" 2>&1; done"
       },
       {
         "title": "A/B Slot Health",
-        "command": "for v in slot-successful:a slot-successful:b slot-unbootable:a slot-unbootable:b slot-retry-count:a slot-retry-count:b; do fastboot getvar \"$v\" 2>&1; done"
+        "command": "for v in slot-successful:a slot-successful:b slot-unbootable:a slot-unbootable:b slot-retry-count:a slot-retry-count:b; do /usr/bin/timeout 3 fastboot getvar \"$v\" 2>&1; done"
       }
     ]
   },
@@ -216,7 +216,7 @@
       },
       {
         "title": "Fastboot Devices",
-        "command": "fastboot devices -l"
+        "command": "/usr/bin/timeout 5 fastboot devices -l"
       },
       {
         "title": "iOS USB Devices",
@@ -336,7 +336,7 @@
       },
       {
         "title": "Connectivity & Latency",
-        "command": "ping -c 3 1.1.1.1 && dig +short github.com"
+        "command": "ping -c 3 -W 2000 -t 6 1.1.1.1 && dig +time=3 +tries=1 +short github.com"
       }
     ]
   },
@@ -557,15 +557,15 @@
     "steps": [
       {
         "title": "github.com TLS Cert",
-        "command": "echo | openssl s_client -servername github.com -connect github.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
+        "command": "echo | /usr/bin/timeout 8 openssl s_client -servername github.com -connect github.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
       },
       {
         "title": "apple.com TLS Cert",
-        "command": "echo | openssl s_client -servername apple.com -connect apple.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
+        "command": "echo | /usr/bin/timeout 8 openssl s_client -servername apple.com -connect apple.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
       },
       {
         "title": "google.com TLS Cert",
-        "command": "echo | openssl s_client -servername google.com -connect google.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
+        "command": "echo | /usr/bin/timeout 8 openssl s_client -servername google.com -connect google.com:443 2>/dev/null | openssl x509 -noout -subject -issuer -dates"
       }
     ]
   },
@@ -817,7 +817,7 @@
       },
       {
         "title": "Verify Lookup",
-        "command": "dig +short apple.com github.com"
+        "command": "dig +time=3 +tries=1 +short apple.com github.com"
       }
     ]
   },
@@ -1049,7 +1049,7 @@
       },
       {
         "title": "Fastboot Devices",
-        "command": "fastboot devices -l || true"
+        "command": "/usr/bin/timeout 5 fastboot devices -l || true"
       },
       {
         "title": "Serial /dev/cu.*",
