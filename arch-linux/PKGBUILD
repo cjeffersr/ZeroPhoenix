@@ -1,0 +1,50 @@
+# Maintainer: Grey <grey@zerophoenix.local>
+pkgname=zerophoenix
+pkgver=1.2.0
+pkgrel=1
+pkgdesc="Unified C++23 + Arch Linux Command Deck for iOS, Android, Forensics, Binary Analysis & System Diagnostics"
+arch=('x86_64' 'aarch64')
+url="https://github.com/cjeffersr/ZeroPhoenix"
+license=('MIT')
+depends=(
+  'gcc-libs'
+  'glibc'
+  'libimobiledevice'
+  'usbmuxd'
+  'android-tools'
+  'python'
+  'python-rich'
+  'openssl'
+  'usbutils'
+  'lsof'
+)
+makedepends=('gcc' 'cmake')
+optdepends=(
+  'python-pymobiledevice3: iOS 17+ CoreDevice / RSD tunnel & developer disk image support'
+  'ollama: Local LLM AI Assist endpoint'
+  'ghidra: Headless binary decompilation bridge'
+  'radare2: Extended binary disassembly'
+)
+source=()
+
+build() {
+  local srcdir_root="${startdir}/.."
+  g++ -std=c++23 -Wall -Wextra -Wpedantic -Werror -O2 \
+    "${srcdir_root}/zerophoenix.cpp" -o "${srcdir}/zerophoenix" -lutil -lpthread
+}
+
+check() {
+  printf 'pty sh echo ARCH_ZPX_OK | tr a-z A-Z\nquit\n' | "${srcdir}/zerophoenix" | grep -q "ARCH_ZPX_OK"
+}
+
+package() {
+  local srcdir_root="${startdir}/.."
+  install -Dm755 "${srcdir}/zerophoenix" "${pkgdir}/usr/bin/zerophoenix"
+  install -Dm755 "${startdir}/zerophoenix-arch.py" "${pkgdir}/usr/bin/zerophoenix-ui"
+  install -Dm755 "${srcdir_root}/devicectl_helper.sh" "${pkgdir}/usr/share/zerophoenix/devicectl_helper.sh"
+  install -Dm755 "${srcdir_root}/ios_misagent_helper.sh" "${pkgdir}/usr/share/zerophoenix/ios_misagent_helper.sh"
+  install -Dm644 "${srcdir_root}/resources/zpx_actions_catalog.json" "${pkgdir}/usr/share/zerophoenix/zpx_actions_catalog.json"
+  install -Dm644 "${srcdir_root}/resources/zpx_combos.json" "${pkgdir}/usr/share/zerophoenix/zpx_combos.json"
+  install -Dm644 "${startdir}/99-zerophoenix-mobile.rules" "${pkgdir}/usr/lib/udev/rules.d/99-zerophoenix-mobile.rules"
+  install -Dm644 "${startdir}/zerophoenix.desktop" "${pkgdir}/usr/share/applications/zerophoenix.desktop"
+}

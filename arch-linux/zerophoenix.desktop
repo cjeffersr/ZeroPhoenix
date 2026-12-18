@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=ZeroPhoenix Command Deck
+Comment=Native C++23 & Mobile/System Diagnostics Workbench for Arch Linux
+Exec=zerophoenix-ui
+Icon=utilities-terminal
+Terminal=true
+Type=Application
+Categories=Development;System;Utility;
+Keywords=ios;android;adb;fastboot;forensics;diagnostics;zerophoenix;

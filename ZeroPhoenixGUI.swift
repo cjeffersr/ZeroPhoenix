@@ -2870,6 +2870,42 @@ struct ZpxComboSpec: Identifiable, Codable, Hashable {
     var isCustom: Bool? = false
 }
 
+struct ConnectedDeviceChip: Identifiable, Hashable, Sendable {
+    let id: String
+    let platform: String // "iOS" or "Android"
+    let name: String
+    let state: String
+    var icon: String { platform == "iOS" ? "iphone" : "candybarphone" }
+    var shortId: String {
+        if id.count <= 14 { return id }
+        return String(id.prefix(8)) + "…" + String(id.suffix(4))
+    }
+}
+
+enum OutputViewMode: String, CaseIterable, Identifiable, Sendable {
+    case raw = "Raw"
+    case structured = "Structured"
+    case diff = "Diff"
+    var id: String { rawValue }
+}
+
+struct StructuredOutputRow: Identifiable, Sendable {
+    let id: Int
+    let key: String
+    let value: String
+}
+
+struct OutputDiffLine: Identifiable, Sendable {
+    enum Kind: Sendable {
+        case added
+        case removed
+        case context
+    }
+    let id: Int
+    let kind: Kind
+    let text: String
+}
+
 final class ProcessControlBox: @unchecked Sendable {
     private let lock = NSLock()
     private var activeProcess: Process?
@@ -2955,6 +2991,12 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var arg2: String = ""
     @Published var instantCommand: String = ""
     @Published var outputText: String = "ZeroPhoenix Command Deck ready — \(kZpxTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems + full live host binary discovery (Unrestricted Host Mode active)."
+    @Published var previousOutputText: String = ""
+    @Published var outputViewMode: OutputViewMode = .raw
+    @Published var structuredFilter: String = ""
+    @Published var connectedDevices: [ConnectedDeviceChip] = []
+    @Published var activeTargetDeviceId: String = ""
+
     @Published var isRunning: Bool = false
     @Published var lastExitCode: Int32 = 0
     @Published var lastDurationMs: Int = 0
@@ -3067,6 +3109,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         loadAllCombos()
         scanHostBinaries()
         refreshTelemetry()
+        refreshConnectedDevices()
         self.outputText = "ZeroPhoenix v2.0 Command Deck ready — \(allTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems · \(allCombos.count) Combo Pipelines · \(hostBinaries.count) live host binaries (Unrestricted Mode ON)."
     }
 
@@ -3210,8 +3253,192 @@ final class ZeroPhoenixRunner: ObservableObject {
             }
             DispatchQueue.main.async {
                 self.telemetrySummary = out.isEmpty ? "Ready" : out
+                self.refreshConnectedDevices()
             }
         }
+    }
+
+    func refreshConnectedDevices() {
+        let ptDir = platformToolsDir
+        DispatchQueue.global(qos: .utility).async {
+            let cmd = """
+            PATH="\(ptDir):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+            if command -v idevice_id >/dev/null 2>&1; then
+                for u in $(idevice_id -l 2>/dev/null); do
+                    [ -z "$u" ] && continue
+                    name=$(ideviceinfo -u "$u" -k DeviceName 2>/dev/null | head -n1 | tr -d '\r\n')
+                    [ -z "$name" ] && name="iOS Device"
+                    echo "IOS|$u|$name|connected"
+                done
+            fi
+            if command -v adb >/dev/null 2>&1; then
+                adb devices -l 2>/dev/null | awk 'NR>1 && NF>=2 {
+                    serial=$1; state=$2; model="Android Device";
+                    for(i=3;i<=NF;i++){
+                        if($i ~ /^model:/){ sub(/^model:/, "", $i); model=$i }
+                    }
+                    print "ANDROID|" serial "|" model "|" state
+                }'
+            fi
+            """
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/bash")
+            p.arguments = ["-c", cmd]
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = Pipe()
+            var chips: [ConnectedDeviceChip] = []
+            defer { try? pipe.fileHandleForReading.close() }
+            if (try? p.run()) != nil {
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                let raw = String(data: data, encoding: .utf8) ?? ""
+                var seen = Set<String>()
+                for line in raw.components(separatedBy: .newlines) {
+                    let parts = line.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
+                    guard parts.count >= 4 else { continue }
+                    let kind = parts[0].trimmingCharacters(in: .whitespaces)
+                    let uid = parts[1].trimmingCharacters(in: .whitespaces)
+                    let name = parts[2].trimmingCharacters(in: .whitespaces)
+                    let state = parts[3].trimmingCharacters(in: .whitespaces)
+                    guard !uid.isEmpty, seen.insert(uid).inserted else { continue }
+                    let platform = kind == "IOS" ? "iOS" : "Android"
+                    chips.append(ConnectedDeviceChip(id: uid, platform: platform, name: name.isEmpty ? platform : name, state: state))
+                }
+            }
+            DispatchQueue.main.async {
+                self.connectedDevices = chips
+                if !self.activeTargetDeviceId.isEmpty && !chips.contains(where: { $0.id == self.activeTargetDeviceId }) {
+                    self.activeTargetDeviceId = ""
+                }
+            }
+        }
+    }
+
+    func selectDeviceChip(_ chip: ConnectedDeviceChip) {
+        activeTargetDeviceId = chip.id
+        arg2 = chip.id
+    }
+
+    func clearDeviceTarget() {
+        let prev = activeTargetDeviceId
+        activeTargetDeviceId = ""
+        if !prev.isEmpty && arg2 == prev {
+            arg2 = ""
+        }
+    }
+
+    var structuredOutputRows: [StructuredOutputRow] {
+        let text = outputText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return [] }
+        var pairs: [(String, String)] = []
+
+        func flattenJSON(_ value: Any, prefix: String) {
+            if let dict = value as? [String: Any] {
+                for key in dict.keys.sorted() {
+                    let next = prefix.isEmpty ? key : "\(prefix).\(key)"
+                    if let child = dict[key] {
+                        flattenJSON(child, prefix: next)
+                    }
+                }
+            } else if let arr = value as? [Any] {
+                if arr.isEmpty {
+                    pairs.append((prefix.isEmpty ? "[]" : prefix, "[]"))
+                } else {
+                    for (idx, item) in arr.prefix(200).enumerated() {
+                        let next = "\(prefix)[\(idx)]"
+                        flattenJSON(item, prefix: next)
+                    }
+                }
+            } else if value is NSNull {
+                pairs.append((prefix.isEmpty ? "value" : prefix, "null"))
+            } else {
+                pairs.append((prefix.isEmpty ? "value" : prefix, String(describing: value)))
+            }
+        }
+
+        // Attempt full or embedded JSON parse first
+        var jsonParsed = false
+        if let data = text.data(using: .utf8),
+           let obj = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]),
+           (obj is [String: Any] || obj is [Any]) {
+            flattenJSON(obj, prefix: "")
+            jsonParsed = !pairs.isEmpty
+        }
+
+        if !jsonParsed {
+            for rawLine in text.components(separatedBy: .newlines) {
+                let line = rawLine.trimmingCharacters(in: .whitespaces)
+                if line.isEmpty { continue }
+                if let idx = line.firstIndex(of: ":"), idx > line.startIndex {
+                    let k = String(line[..<idx]).trimmingCharacters(in: .whitespaces)
+                    let v = String(line[line.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
+                    if !k.isEmpty && !v.isEmpty && k.count <= 80 && !k.contains("://") {
+                        pairs.append((k, v))
+                        continue
+                    }
+                }
+                if let idx = line.firstIndex(of: "="), idx > line.startIndex {
+                    let k = String(line[..<idx]).trimmingCharacters(in: .whitespaces)
+                    let v = String(line[line.index(after: idx)...]).trimmingCharacters(in: .whitespaces)
+                    if !k.isEmpty && !v.isEmpty && k.count <= 80 {
+                        pairs.append((k, v))
+                    }
+                }
+            }
+        }
+
+        let needle = structuredFilter.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let filtered: [(String, String)]
+        if needle.isEmpty {
+            filtered = pairs
+        } else {
+            filtered = pairs.filter { $0.0.lowercased().contains(needle) || $0.1.lowercased().contains(needle) }
+        }
+        return filtered.enumerated().map { StructuredOutputRow(id: $0.offset, key: $0.element.0, value: $0.element.1) }
+    }
+
+    var diffOutputLines: [OutputDiffLine] {
+        guard !previousOutputText.isEmpty else { return [] }
+        let oldLines = previousOutputText.components(separatedBy: .newlines)
+        let newLines = outputText.components(separatedBy: .newlines)
+        let diff = newLines.difference(from: oldLines)
+        if diff.isEmpty { return [] }
+
+        var removedByOffset: [Int: String] = [:]
+        var insertedByOffset: [Int: String] = [:]
+        for change in diff {
+            switch change {
+            case .remove(let offset, let element, _):
+                removedByOffset[offset] = element
+            case .insert(let offset, let element, _):
+                insertedByOffset[offset] = element
+            }
+        }
+
+        var result: [OutputDiffLine] = []
+        var nextId = 0
+        var oi = 0
+        var ni = 0
+        while oi < oldLines.count || ni < newLines.count {
+            if let rem = removedByOffset[oi] {
+                result.append(OutputDiffLine(id: nextId, kind: .removed, text: rem))
+                nextId += 1
+                oi += 1
+            } else if let ins = insertedByOffset[ni] {
+                result.append(OutputDiffLine(id: nextId, kind: .added, text: ins))
+                nextId += 1
+                ni += 1
+            } else if ni < newLines.count {
+                result.append(OutputDiffLine(id: nextId, kind: .context, text: newLines[ni]))
+                nextId += 1
+                oi += 1
+                ni += 1
+            } else {
+                oi += 1
+            }
+        }
+        return result
     }
 
     func stopCurrentProcess() {
@@ -3263,6 +3490,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         let ptDir = platformToolsDir
         let unres = unrestrictedMode
         let totalStart = Date()
+        if !outputText.isEmpty { previousOutputText = outputText }
         outputText = "▶ Running Combo: \(combo.title) (\(combo.steps.count) steps)\n"
         DispatchQueue.global(qos: .userInitiated).async {
             var accumulated = "▶ COMBO: \(combo.title) — \(combo.summary)\n"
@@ -3754,6 +3982,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         isRunning = true
         let control = processControl
         control.reset()
+        if !outputText.isEmpty { previousOutputText = outputText }
         outputText = "Running \(label)…"
         let startTime = Date()
 
@@ -4692,6 +4921,81 @@ struct ContentView: View {
                     }
                 }
 
+                // Clickable Multi-Device Target Pills
+                HStack(spacing: 8) {
+                    Text("TARGETS")
+                        .font(.system(size: 9, weight: .black, design: .monospaced))
+                        .tracking(0.8)
+                        .foregroundStyle(t.textSecondary)
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            if runner.connectedDevices.isEmpty {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "cable.connector.slash")
+                                        .font(.system(size: 10))
+                                    Text("No USB devices")
+                                        .font(.system(size: 10, weight: .semibold))
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(t.bgSurface)
+                                .foregroundStyle(t.textSecondary)
+                                .overlay(RoundedRectangle(cornerRadius: 12).stroke(t.border, lineWidth: 1))
+                                .cornerRadius(12)
+                            } else {
+                                ForEach(runner.connectedDevices) { chip in
+                                    let isSelected = runner.activeTargetDeviceId == chip.id
+                                    Button {
+                                        runner.selectDeviceChip(chip)
+                                    } label: {
+                                        HStack(spacing: 5) {
+                                            Image(systemName: chip.icon)
+                                                .font(.system(size: 10, weight: .bold))
+                                            Text("\(chip.platform): \(chip.name)")
+                                                .font(.system(size: 10, weight: .bold))
+                                            Text(chip.shortId)
+                                                .font(.system(size: 9, design: .monospaced))
+                                                .opacity(0.8)
+                                        }
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(isSelected ? t.accent : t.bgSurface)
+                                        .foregroundStyle(isSelected ? Color.black : t.textPrimary)
+                                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(isSelected ? t.accent : t.border, lineWidth: 1))
+                                        .cornerRadius(12)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help("Click to target \(chip.platform) device \(chip.id) (auto-fills Target/Arg2)")
+                                }
+                            }
+                        }
+                    }
+
+                    if !runner.activeTargetDeviceId.isEmpty {
+                        Button("Clear") {
+                            runner.clearDeviceTarget()
+                        }
+                        .font(.system(size: 10, weight: .semibold))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(t.warning)
+                    }
+
+                    Button {
+                        runner.refreshConnectedDevices()
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10, weight: .bold))
+                            .padding(5)
+                            .background(t.bgElevated)
+                            .foregroundStyle(t.textSecondary)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(t.border, lineWidth: 1))
+                            .cornerRadius(6)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Rescan USB iOS & Android devices")
+                }
+
                 // Styled Item -> Action -> Outcome Card
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(alignment: .top, spacing: 8) {
@@ -4800,12 +5104,48 @@ struct ContentView: View {
                     }
                 }
 
-                // Console Header
-                HStack(spacing: 10) {
+                // Console Header + Mode Switcher
+                HStack(spacing: 8) {
                     Text("OUTPUT CONSOLE")
                         .font(.system(size: 10, weight: .black, design: .monospaced))
                         .tracking(1.0)
                         .foregroundStyle(t.textSecondary)
+
+                    HStack(spacing: 2) {
+                        ForEach(OutputViewMode.allCases) { mode in
+                            let active = runner.outputViewMode == mode
+                            Button {
+                                runner.outputViewMode = mode
+                            } label: {
+                                Text(mode.rawValue)
+                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(active ? t.accent : Color.clear)
+                                    .foregroundStyle(active ? Color.black : t.textSecondary)
+                                    .cornerRadius(5)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(2)
+                    .background(t.bgSurface)
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
+                    .cornerRadius(7)
+
+                    if runner.outputViewMode == .structured {
+                        TextField("Filter keys/values…", text: $runner.structuredFilter)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(t.textPrimary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .frame(width: 150)
+                            .background(t.bgSurface)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(t.border, lineWidth: 1))
+                            .cornerRadius(6)
+                    }
+
                     Spacer()
                     Button("Save…") { runner.saveOutputToFile() }
                         .font(.caption)
@@ -4828,14 +5168,98 @@ struct ContentView: View {
                         .cornerRadius(4)
                 }
 
-                // Terminal-Grade Output Console
-                ScrollView([.vertical, .horizontal]) {
-                    Text(runner.outputText)
-                        .font(.system(size: 12, design: .monospaced))
-                        .foregroundStyle(Color(red: 0.90, green: 0.95, blue: 0.98))
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
+                // Terminal-Grade Output Console (Raw | Structured | Diff)
+                Group {
+                    switch runner.outputViewMode {
+                    case .raw:
+                        ScrollView([.vertical, .horizontal]) {
+                            Text(runner.outputText)
+                                .font(.system(size: 12, design: .monospaced))
+                                .foregroundStyle(Color(red: 0.90, green: 0.95, blue: 0.98))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(12)
+                        }
+                    case .structured:
+                        let rows = runner.structuredOutputRows
+                        if rows.isEmpty {
+                            VStack(spacing: 6) {
+                                Text("No structured JSON or key:value pairs detected.")
+                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(t.textSecondary)
+                                Text("Run a JSON or key-value diagnostic action, or clear the filter.")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(t.textSecondary.opacity(0.8))
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(20)
+                        } else {
+                            ScrollView(.vertical) {
+                                LazyVStack(alignment: .leading, spacing: 2) {
+                                    ForEach(rows) { row in
+                                        HStack(alignment: .top, spacing: 10) {
+                                            Text(row.key)
+                                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                                .foregroundStyle(t.accent)
+                                                .frame(width: 240, alignment: .leading)
+                                                .textSelection(.enabled)
+                                            Text(row.value)
+                                                .font(.system(size: 11, design: .monospaced))
+                                                .foregroundStyle(Color(red: 0.90, green: 0.95, blue: 0.98))
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                .textSelection(.enabled)
+                                        }
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(row.id % 2 == 0 ? Color.white.opacity(0.03) : Color.clear)
+                                        .cornerRadius(4)
+                                    }
+                                }
+                                .padding(8)
+                            }
+                        }
+                    case .diff:
+                        let diffLines = runner.diffOutputLines
+                        if runner.previousOutputText.isEmpty {
+                            VStack(spacing: 6) {
+                                Text("No previous output to diff against yet.")
+                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(t.textSecondary)
+                                Text("Run a second action or combo to compare line-by-line changes.")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(t.textSecondary.opacity(0.8))
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(20)
+                        } else if diffLines.isEmpty {
+                            VStack(spacing: 6) {
+                                Text("Identical output — 0 line differences.")
+                                    .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(t.success)
+                            }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .padding(20)
+                        } else {
+                            ScrollView([.vertical, .horizontal]) {
+                                LazyVStack(alignment: .leading, spacing: 1) {
+                                    ForEach(diffLines) { line in
+                                        let prefix: String = line.kind == .added ? "+ " : (line.kind == .removed ? "- " : "  ")
+                                        let fg: Color = line.kind == .added ? t.success : (line.kind == .removed ? t.danger : Color(red: 0.72, green: 0.78, blue: 0.84))
+                                        let bg: Color = line.kind == .added ? t.success.opacity(0.14) : (line.kind == .removed ? t.danger.opacity(0.14) : Color.clear)
+                                        Text(prefix + line.text)
+                                            .font(.system(size: 11.5, design: .monospaced))
+                                            .foregroundStyle(fg)
+                                            .textSelection(.enabled)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .padding(.horizontal, 10)
+                                            .padding(.vertical, 2)
+                                            .background(bg)
+                                    }
+                                }
+                                .padding(.vertical, 8)
+                            }
+                        }
+                    }
                 }
                 .background(t.bgConsole)
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(t.border, lineWidth: 1))
