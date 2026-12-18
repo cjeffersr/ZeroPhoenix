@@ -4497,6 +4497,143 @@ struct ContentView: View {
         }
     }
 
+    @ViewBuilder
+    private func softwareCategorySubmenu(_ cat: ZpxCategory) -> some View {
+        let items = runner.allTools.filter { $0.category == cat }
+        Menu("\(cat.rawValue) (\(items.count))") {
+            ForEach(items.prefix(200)) { tool in
+                Button("\(tool.title)  →  \(tool.expectedOutcome)") {
+                    runner.setWorkspacePlane(.software)
+                    runner.selectTool(tool)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func mobileToolbarMenu(theme t: ZpxTheme) -> some View {
+        let mobileCount = runner.allTools.filter { $0.category.plane == .mobile }.count
+        Menu {
+            Menu("USB Targets (\(runner.connectedDevices.count))") {
+                if runner.connectedDevices.isEmpty {
+                    Text("No USB devices detected")
+                } else {
+                    ForEach(runner.connectedDevices) { chip in
+                        Button {
+                            runner.selectDeviceChip(chip)
+                        } label: {
+                            Label(
+                                "\(chip.platform): \(chip.name) [\(chip.shortId)]",
+                                systemImage: runner.activeTargetDeviceId == chip.id ? "checkmark.circle.fill" : chip.icon
+                            )
+                        }
+                    }
+                }
+                Divider()
+                Button("Rescan USB Devices") { runner.refreshConnectedDevices() }
+                if !runner.activeTargetDeviceId.isEmpty {
+                    Button("Clear Active Target") { runner.clearDeviceTarget() }
+                }
+            }
+            Menu("Mobile Combos") {
+                ForEach(runner.allCombos.filter { ZpxCategory(rawValue: $0.category)?.plane == .mobile }) { combo in
+                    Button("\(combo.title) (\(combo.steps.count) steps)") {
+                        runner.setWorkspacePlane(.mobile)
+                        runner.runCombo(combo)
+                    }
+                }
+            }
+            Divider()
+            ForEach(ZpxCategory.allCases.filter { $0.plane == .mobile }) { cat in
+                let items = runner.allTools.filter { $0.category == cat }
+                Menu("\(cat.rawValue) (\(items.count))") {
+                    ForEach(items.prefix(200)) { tool in
+                        Button("\(tool.title)  →  \(tool.expectedOutcome)") {
+                            runner.setWorkspacePlane(.mobile)
+                            runner.selectTool(tool)
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "iphone.gen3")
+                    .foregroundStyle(t.accent)
+                Text("Mobile (\(mobileCount))")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(t.textPrimary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(runner.activePlane == .mobile ? t.accent.opacity(0.18) : t.bgElevated)
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(runner.activePlane == .mobile ? t.accent : t.border, lineWidth: 1))
+            .cornerRadius(7)
+        }
+        .menuStyle(.borderlessButton)
+    }
+
+    @ViewBuilder
+    private func softwareToolbarMenu(theme t: ZpxTheme) -> some View {
+        let softwareCount = runner.allTools.filter { $0.category.plane == .software }.count
+        Menu {
+            Menu("Software Combos") {
+                ForEach(runner.allCombos.filter { (ZpxCategory(rawValue: $0.category)?.plane ?? .software) == .software }) { combo in
+                    Button("\(combo.title) (\(combo.steps.count) steps)") {
+                        runner.setWorkspacePlane(.software)
+                        runner.runCombo(combo)
+                    }
+                }
+            }
+            Divider()
+            Menu("Engineering & Builds") {
+                softwareCategorySubmenu(.xcodeSwift)
+                softwareCategorySubmenu(.devBin)
+                softwareCategorySubmenu(.gitGithub)
+                softwareCategorySubmenu(.brewPackages)
+                softwareCategorySubmenu(.pythonNode)
+                softwareCategorySubmenu(.cpg)
+                softwareCategorySubmenu(.disasm)
+                softwareCategorySubmenu(.cdt)
+            }
+            Menu("macOS & Kernel") {
+                softwareCategorySubmenu(.macos)
+                softwareCategorySubmenu(.kernelSysctl)
+                softwareCategorySubmenu(.launchdServices)
+                softwareCategorySubmenu(.sysPrefs)
+                softwareCategorySubmenu(.gpuMetal)
+                softwareCategorySubmenu(.perf)
+                softwareCategorySubmenu(.vroot)
+            }
+            Menu("Security, Network & Storage") {
+                softwareCategorySubmenu(.permissions)
+                softwareCategorySubmenu(.security)
+                softwareCategorySubmenu(.cryptoPKI)
+                softwareCategorySubmenu(.network)
+                softwareCategorySubmenu(.storage)
+                softwareCategorySubmenu(.mediaAudio)
+                softwareCategorySubmenu(.system)
+            }
+            Menu("AI & Local Models") {
+                softwareCategorySubmenu(.ai)
+                softwareCategorySubmenu(.localAI)
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "terminal.fill")
+                    .foregroundStyle(t.accentSecondary)
+                Text("Software (\(softwareCount))")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(t.textPrimary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(runner.activePlane == .software ? t.accentSecondary.opacity(0.18) : t.bgElevated)
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(runner.activePlane == .software ? t.accentSecondary : t.border, lineWidth: 1))
+            .cornerRadius(7)
+        }
+        .menuStyle(.borderlessButton)
+    }
+
     var body: some View {
         let t = runner.theme
         HStack(spacing: 0) {
@@ -4763,6 +4900,40 @@ struct ContentView: View {
                                 )
                             }
                             .buttonStyle(.plain)
+                            .contextMenu {
+                                Button {
+                                    runner.selectTool(tool)
+                                    runner.runCurrentTool()
+                                } label: {
+                                    Label("Run Now", systemImage: "play.fill")
+                                }
+                                .disabled(runner.isRunning)
+
+                                Button {
+                                    runner.selectTool(tool)
+                                    runner.runInITerm2()
+                                } label: {
+                                    Label("Run in iTerm2", systemImage: "terminal")
+                                }
+
+                                Divider()
+
+                                Button {
+                                    runner.toggleFavorite(tool.id)
+                                } label: {
+                                    Label(
+                                        runner.favoriteToolIds.contains(tool.id) ? "Remove from Favorites" : "Add to Favorites",
+                                        systemImage: runner.favoriteToolIds.contains(tool.id) ? "star.slash" : "star.fill"
+                                    )
+                                }
+
+                                Button {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(tool.defaultArg1, forType: .string)
+                                } label: {
+                                    Label("Copy Default Command", systemImage: "doc.on.doc")
+                                }
+                            }
                         }
                     }
                     .padding(8)
@@ -4777,33 +4948,10 @@ struct ContentView: View {
             // PANE 3: Command Deck Detail Workspace
             // =================================================================
             VStack(alignment: .leading, spacing: 10) {
-                // Top Action & Theme Bar
+                // Top Action & Theme Bar (Separated Mobile & Software Menus)
                 HStack(spacing: 8) {
-                    Menu {
-                        ForEach(ZpxCategory.allCases) { cat in
-                            Menu("\(cat.rawValue) (\(runner.allTools.filter { $0.category == cat }.count))") {
-                                ForEach(runner.allTools.filter { $0.category == cat }.prefix(200)) { tool in
-                                    Button("\(tool.title)  →  \(tool.expectedOutcome)") {
-                                        runner.selectTool(tool)
-                                    }
-                                }
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "line.3.horizontal.decrease.circle.fill")
-                                .foregroundStyle(t.accent)
-                            Text("Catalog (\(runner.allTools.count))")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(t.textPrimary)
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(t.bgElevated)
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
-                        .cornerRadius(7)
-                    }
-                    .menuStyle(.borderlessButton)
+                    mobileToolbarMenu(theme: t)
+                    softwareToolbarMenu(theme: t)
 
                     // Live Theme Switcher
                     Menu {
@@ -5376,8 +5524,18 @@ struct ZeroPhoenixApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Choose Workspace Folder…") { runner.browseWorkspace() }
                     .keyboardShortcut("o", modifiers: .command)
+                Button("Save Output to File…") { runner.saveOutputToFile() }
+                    .keyboardShortcut("s", modifiers: .command)
+                Button("Copy Output") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(runner.outputText, forType: .string)
+                }
+                .keyboardShortcut("c", modifiers: [.command, .shift])
+                Divider()
                 Button("All Host Binaries Explorer…") { runner.showHostToolsSheet = true }
                     .keyboardShortcut("b", modifiers: [.command, .shift])
+                Button("Combo Pipelines…") { runner.showCombosSheet = true }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
                 Button("Paths & AI Settings…") { runner.showSettingsSheet = true }
                     .keyboardShortcut(",", modifiers: .command)
                 Divider()
@@ -5385,63 +5543,151 @@ struct ZeroPhoenixApp: App {
                     .keyboardShortcut("k", modifiers: .command)
             }
 
-            CommandMenu("Themes & AI") {
+            CommandMenu("Workspace") {
+                Section("Active Plane") {
+                    Button("All Planes") { runner.setWorkspacePlane(.all) }
+                        .keyboardShortcut("1", modifiers: .command)
+                    Button("Mobile & Silicon") { runner.setWorkspacePlane(.mobile) }
+                        .keyboardShortcut("2", modifiers: .command)
+                    Button("Software & Systems") { runner.setWorkspacePlane(.software) }
+                        .keyboardShortcut("3", modifiers: .command)
+                }
+                Divider()
+                Section("Output View") {
+                    Button("Raw Console") { runner.outputViewMode = .raw }
+                        .keyboardShortcut("1", modifiers: [.command, .option])
+                    Button("Structured Table") { runner.outputViewMode = .structured }
+                        .keyboardShortcut("2", modifiers: [.command, .option])
+                    Button("Diff vs Previous") { runner.outputViewMode = .diff }
+                        .keyboardShortcut("3", modifiers: [.command, .option])
+                }
+                Divider()
+                Toggle("Favorites Only", isOn: $runner.favoritesOnly)
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
+                Toggle("Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
+                Divider()
                 Menu("Switch UI Theme") {
                     ForEach(ZpxThemeId.allCases) { tid in
-                        Button(tid.rawValue) { runner.themeId = tid }
+                        Button(runner.themeId == tid ? "✓ \(tid.rawValue)" : tid.rawValue) {
+                            runner.themeId = tid
+                        }
                     }
                 }
+                Button("Refresh Telemetry & USB Devices") { runner.refreshTelemetry() }
+                    .keyboardShortcut("r", modifiers: .command)
+            }
+
+            CommandMenu("Mobile") {
+                Menu("Active USB Targets (\(runner.connectedDevices.count))") {
+                    if runner.connectedDevices.isEmpty {
+                        Text("No USB devices detected")
+                    } else {
+                        ForEach(runner.connectedDevices) { chip in
+                            Button(runner.activeTargetDeviceId == chip.id
+                                   ? "✓ \(chip.platform): \(chip.name) [\(chip.shortId)]"
+                                   : "\(chip.platform): \(chip.name) [\(chip.shortId)]") {
+                                runner.selectDeviceChip(chip)
+                            }
+                        }
+                    }
+                    Divider()
+                    Button("Rescan USB Devices") { runner.refreshConnectedDevices() }
+                    if !runner.activeTargetDeviceId.isEmpty {
+                        Button("Clear Active Target") { runner.clearDeviceTarget() }
+                    }
+                }
+                Menu("Mobile Combos") {
+                    ForEach(runner.allCombos.filter { ZpxCategory(rawValue: $0.category)?.plane == .mobile }) { combo in
+                        Button("\(combo.title) (\(combo.steps.count) steps)") {
+                            runner.setWorkspacePlane(.mobile)
+                            runner.runCombo(combo)
+                        }
+                    }
+                }
+                Divider()
+                Section("Apple iOS & BootROM") {
+                    categoryMenu(.ios)
+                    categoryMenu(.iosDeep)
+                    categoryMenu(.factory)
+                    categoryMenu(.dfuBootrom)
+                }
+                Divider()
+                Section("Android, Silicon & Forensics") {
+                    categoryMenu(.androidDeep)
+                    categoryMenu(.omni)
+                    categoryMenu(.usb)
+                    categoryMenu(.forensics)
+                }
+            }
+
+            CommandMenu("Software") {
+                Menu("Software Combos") {
+                    ForEach(runner.allCombos.filter { (ZpxCategory(rawValue: $0.category)?.plane ?? .software) == .software }) { combo in
+                        Button("\(combo.title) (\(combo.steps.count) steps)") {
+                            runner.setWorkspacePlane(.software)
+                            runner.runCombo(combo)
+                        }
+                    }
+                }
+                Divider()
+                Menu("Engineering & Builds") {
+                    categoryMenu(.xcodeSwift)
+                    categoryMenu(.devBin)
+                    categoryMenu(.gitGithub)
+                    categoryMenu(.brewPackages)
+                    categoryMenu(.pythonNode)
+                    categoryMenu(.cpg)
+                    categoryMenu(.disasm)
+                    categoryMenu(.cdt)
+                }
+                Menu("macOS & Kernel") {
+                    categoryMenu(.macos)
+                    categoryMenu(.kernelSysctl)
+                    categoryMenu(.launchdServices)
+                    categoryMenu(.sysPrefs)
+                    categoryMenu(.gpuMetal)
+                    categoryMenu(.perf)
+                    categoryMenu(.vroot)
+                }
+                Menu("Security, Network & Storage") {
+                    categoryMenu(.permissions)
+                    categoryMenu(.security)
+                    categoryMenu(.cryptoPKI)
+                    categoryMenu(.network)
+                    categoryMenu(.storage)
+                    categoryMenu(.mediaAudio)
+                    categoryMenu(.system)
+                }
+                Menu("AI & Local Models") {
+                    categoryMenu(.ai)
+                    categoryMenu(.localAI)
+                }
+            }
+
+            CommandMenu("Run") {
+                Button("Run Selected Action") { runner.runCurrentTool() }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(runner.isRunning)
+                Button("Stop Running Process") { runner.stopCurrentProcess() }
+                    .keyboardShortcut(".", modifiers: .command)
+                    .disabled(!runner.isRunning)
+                Button("Clear Output Console") { runner.outputText = "" }
+                    .keyboardShortcut("l", modifiers: .command)
                 Divider()
                 Button("Run Current Action in iTerm2") { runner.runInITerm2() }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
                 Button("Open ZeroPhoenix REPL in iTerm2") { runner.openInteractiveReplInITerm2() }
-                Divider()
-                Button("Ask AI About Current Output") { runner.askAiAboutCurrentOutput() }
-                Button("Test Local LLM Connection") { runner.testLlmConnection() }
-                Divider()
-                Button("Preset: Ollama (127.0.0.1:11434)") { runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b") }
-                Button("Preset: llama.cpp (127.0.0.1:8080)") { runner.applyLlmPreset(port: "8080", model: "local-model") }
-                Button("Preset: MLX / LM Studio (127.0.0.1:1234)") { runner.applyLlmPreset(port: "1234", model: "local-model") }
-            }
-
-            CommandMenu("Code & Disasm") {
-                categoryMenu(.cpg)
-                categoryMenu(.security)
-                categoryMenu(.disasm)
-                categoryMenu(.cdt)
-            }
-
-            CommandMenu("OmniDiag & Devices") {
-                categoryMenu(.factory)
-                categoryMenu(.ios)
-                categoryMenu(.iosDeep)
-                categoryMenu(.androidDeep)
-                categoryMenu(.omni)
-                categoryMenu(.usb)
-                categoryMenu(.forensics)
-            }
-
-            CommandMenu("System & Permissions") {
-                Toggle("Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
-                Divider()
-                categoryMenu(.permissions)
-                categoryMenu(.cryptoPKI)
-                categoryMenu(.perf)
-                categoryMenu(.localAI)
-                categoryMenu(.storage)
-                categoryMenu(.macos)
-                categoryMenu(.network)
-                categoryMenu(.devBin)
-                categoryMenu(.vroot)
-                categoryMenu(.system)
-                Divider()
-                Button("Stop Running Process") { runner.stopCurrentProcess() }
-                    .keyboardShortcut(".", modifiers: .command)
-                    .disabled(!runner.isRunning)
                 Button("Run Self-Test Suite") { runner.runSelfTests() }
                     .keyboardShortcut("t", modifiers: .command)
-                Button("Clear Output") { runner.outputText = "" }
-                    .keyboardShortcut("l", modifiers: .command)
+                Divider()
+                Button("Ask AI About Current Output") { runner.askAiAboutCurrentOutput() }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
+                Button("Test Local LLM Connection") { runner.testLlmConnection() }
+                Menu("LLM Endpoint Presets") {
+                    Button("Ollama (127.0.0.1:11434)") { runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b") }
+                    Button("llama.cpp (127.0.0.1:8080)") { runner.applyLlmPreset(port: "8080", model: "local-model") }
+                    Button("MLX / LM Studio (127.0.0.1:1234)") { runner.applyLlmPreset(port: "1234", model: "local-model") }
+                }
             }
         }
     }
