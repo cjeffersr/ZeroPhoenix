@@ -177,7 +177,7 @@ struct AuditEntry {
 
 class PropertyBroker {
 public:
-    explicit PropertyBroker(std::size_t max_audit_entries = 4096)
+    explicit PropertyBroker(std::size_t max_audit_entries = 65536)
         : max_audit_entries_(max_audit_entries) {}
 
     void grant_claim(PropertyClaim claim);
@@ -362,14 +362,14 @@ public:
     [[nodiscard]] std::vector<SymbolNode> find_dead_symbols() const;
     [[nodiscard]] std::vector<SymbolNode> find_phantom_abstractions() const;
     [[nodiscard]] std::vector<HotspotEntry> rank_hotspots(std::size_t top_k = 10) const;
-    [[nodiscard]] std::vector<std::string> impact_analysis(std::string_view symbol_id, std::size_t max_depth = 6) const;
+    [[nodiscard]] std::vector<std::string> impact_analysis(std::string_view symbol_id, std::size_t max_depth = 32) const;
 
     [[nodiscard]] ModuleCutReport compute_module_cut(const std::set<std::string>& target_ids) const;
 
     [[nodiscard]] std::vector<std::vector<std::string>> trace_reachability(
         std::string_view start_symbol,
         std::string_view sink_effect,
-        std::size_t max_depth = 8) const;
+        std::size_t max_depth = 32) const;
 
     [[nodiscard]] std::vector<SymbolOccurrence> find_definitions(std::string_view symbol_id) const;
     [[nodiscard]] std::vector<SymbolOccurrence> find_references(std::string_view symbol_id) const;
@@ -1145,7 +1145,7 @@ public:
     [[nodiscard]] AutonomousRunResult run_autonomous_goal(
         std::string_view goal,
         const LlmEndpointConfig& config,
-        std::size_t max_steps = 8);
+        std::size_t max_steps = 32);
     [[nodiscard]] std::vector<AgentEvent> event_stream() const;
 
     // Redacts API keys, Bearer tokens, and PEM private keys prior to external LLM egress.
@@ -3404,7 +3404,7 @@ PtyExecResult TerminalPTY::drain_and_reap(
                     std::size_t take = std::min(static_cast<std::size_t>(n), kMaxPtyOutputBytes - captured.size());
                     captured.append(buf, take);
                     if (captured.size() >= kMaxPtyOutputBytes) {
-                        captured += "\n[output truncated at 4 MiB]";
+                        captured += "\n[output truncated at 32 MiB]";
                     }
                 }
                 continue;
@@ -3421,13 +3421,15 @@ PtyExecResult TerminalPTY::drain_and_reap(
                         std::size_t take = std::min(static_cast<std::size_t>(n), kMaxPtyOutputBytes - captured.size());
                         captured.append(buf, take);
                         if (captured.size() >= kMaxPtyOutputBytes) {
-                            captured += "\n[output truncated at 4 MiB]";
+                            captured += "\n[output truncated at 32 MiB]";
                         }
                     }
                 } else {
                     break;
                 }
             }
+            break;
+        } else if (rc < 0 && errno != EINTR) {
             break;
         }
     }
@@ -3446,7 +3448,7 @@ PtyExecResult TerminalPTY::drain_and_reap(
     }
 
     waitpid_retry(pid, status, 0);
-    int exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : -1;
+    int exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : (WIFSIGNALED(status) ? (128 + WTERMSIG(status)) : -1);
     return {true, false, exit_code, std::move(captured), std::move(auth_reason)};
 }
 
@@ -5893,7 +5895,7 @@ struct GraphHotspot {
 
 class GraphAnalytics {
 public:
-    static std::vector<GraphHotspot> top_hotspots(const CodePropertyGraph& cpg, std::size_t limit = 10) {
+    static std::vector<GraphHotspot> top_hotspots(const CodePropertyGraph& cpg, std::size_t limit = 100) {
         std::vector<GraphHotspot> list;
         for (const auto& node : cpg.search_symbols("")) {
             std::size_t fi = cpg.query_callers(node.id).size();
@@ -7465,7 +7467,7 @@ std::optional<std::string> LlmHttpClient::http_post(
             constexpr std::size_t kMaxHttpRespBytes = 32 * 1024 * 1024;
             if (raw_resp.size() + static_cast<std::size_t>(n) > kMaxHttpRespBytes) {
                 close(sock);
-                out_err = "HTTP response exceeded 8 MiB limit";
+                out_err = "HTTP response exceeded 32 MiB limit";
                 return std::nullopt;
             }
             raw_resp.append(buf, static_cast<std::size_t>(n));
@@ -9494,6 +9496,7 @@ static void test_libimobiledevice_engine() {
 }
 
 int run_self_tests() {
+    setenv("ZPX_UNRESTRICTED", "0", 1);
     test_character_level_audit_fixes();
     test_autonomous_llm_client_and_net_egress();
     test_ghidra_bridge_and_binary_inspector();

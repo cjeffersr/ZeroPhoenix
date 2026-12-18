@@ -2870,6 +2870,73 @@ struct ZpxComboSpec: Identifiable, Codable, Hashable {
     var isCustom: Bool? = false
 }
 
+final class ProcessControlBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var activeProcess: Process?
+    private var cancelRequested: Bool = false
+
+    func reset() {
+        lock.withLock {
+            cancelRequested = false
+        }
+    }
+
+    func isCancelled() -> Bool {
+        lock.withLock { cancelRequested }
+    }
+
+    func setActive(_ proc: Process) {
+        lock.withLock {
+            activeProcess = proc
+        }
+    }
+
+    func clearIfMatches(_ proc: Process) -> Bool {
+        lock.withLock {
+            if activeProcess === proc { activeProcess = nil }
+            return cancelRequested
+        }
+    }
+
+    func stop() {
+        let proc: Process? = lock.withLock {
+            cancelRequested = true
+            return activeProcess
+        }
+        guard let proc = proc, proc.isRunning else { return }
+        let pid = proc.processIdentifier
+        proc.terminate()
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 1.5) {
+            if proc.isRunning && pid > 0 {
+                kill(pid, SIGKILL)
+            }
+        }
+    }
+}
+
+final class OutputStreamBuffer: @unchecked Sendable {
+    private let lock = NSLock()
+    private var data = Data()
+    private var lastPush = Date.distantPast
+
+    func appendAndMaybeSnapshot(_ chunk: Data) -> String? {
+        lock.withLock {
+            data.append(chunk)
+            let now = Date()
+            guard now.timeIntervalSince(lastPush) >= 0.12 else { return nil }
+            lastPush = now
+            return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+        }
+    }
+
+    func finalize(tail: Data) -> Data {
+        lock.withLock {
+            if !tail.isEmpty { data.append(tail) }
+            return data
+        }
+    }
+}
+
 @MainActor
 final class ZeroPhoenixRunner: ObservableObject {
     @Published var binaryPath: String
@@ -2923,6 +2990,9 @@ final class ZeroPhoenixRunner: ObservableObject {
 
     // Internal PropertyBroker Unrestricted Mode (default ON)
     @Published var unrestrictedMode: Bool = true
+
+    // Active process lifecycle control (Stop / Cancel wiring)
+    nonisolated private let processControl = ProcessControlBox()
 
     // AI Assist endpoint configuration
     @Published var llmHost: String = "127.0.0.1"
@@ -3129,20 +3199,58 @@ final class ZeroPhoenixRunner: ObservableObject {
             p.arguments = ["-c", cmd]
             let pipe = Pipe()
             p.standardOutput = pipe
-            p.standardError = Pipe()
-            try? p.run()
-            p.waitUntilExit()
-            let out = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Ready"
+            p.standardError = pipe
+            var out = "Ready"
+            if (try? p.run()) != nil {
+                let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                p.waitUntilExit()
+                out = String(data: data, encoding: .utf8)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines) ?? "Ready"
+            }
             DispatchQueue.main.async {
                 self.telemetrySummary = out.isEmpty ? "Ready" : out
             }
         }
     }
 
+    func stopCurrentProcess() {
+        processControl.stop()
+    }
+
+    nonisolated private func resolvedWorkingDirectory(_ path: String) -> URL {
+        var isDir: ObjCBool = false
+        if FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue {
+            return URL(fileURLWithPath: path)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+    }
+
+    nonisolated private func buildExecutionEnvironment(ptDir: String, unres: Bool, host: String? = nil, port: String? = nil, model: String? = nil, path: String? = nil) -> [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        var prefixes: [String] = []
+        if let resPath = Bundle.main.resourcePath {
+            prefixes.append(resPath)
+            env["ZPX_RESOURCES_DIR"] = resPath
+        }
+        if let binDir = Bundle.main.executableURL?.deletingLastPathComponent().path {
+            prefixes.append(binDir)
+        }
+        prefixes.append(contentsOf: [ptDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"])
+        let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
+        env["PATH"] = prefixes.joined(separator: ":") + ":" + currentPath
+        env["ZPX_UNRESTRICTED"] = unres ? "1" : "0"
+        if let h = host { env["ZPX_LLM_HOST"] = h }
+        if let p = port { env["ZPX_LLM_PORT"] = p }
+        if let m = model { env["ZPX_LLM_MODEL"] = m }
+        if let l = path { env["ZPX_LLM_PATH"] = l }
+        return env
+    }
+
     func runCombo(_ combo: ZpxComboSpec) {
         guard !isRunning else { return }
         isRunning = true
+        let control = processControl
+        control.reset()
         let cwd = workspaceDir
         let ptDir = platformToolsDir
         let unres = unrestrictedMode
@@ -3151,22 +3259,26 @@ final class ZeroPhoenixRunner: ObservableObject {
         DispatchQueue.global(qos: .userInitiated).async {
             var accumulated = "▶ COMBO: \(combo.title) — \(combo.summary)\n"
             var overallCode: Int32 = 0
+            var wasCancelled = false
             for (idx, step) in combo.steps.enumerated() {
+                if control.isCancelled() {
+                    wasCancelled = true
+                    accumulated += "\n⛔ Cancelled by user before step \(idx + 1).\n"
+                    break
+                }
                 let stepStart = Date()
                 let proc = Process()
                 proc.executableURL = URL(fileURLWithPath: "/bin/bash")
                 proc.arguments = ["-lc", step.command]
-                proc.currentDirectoryURL = URL(fileURLWithPath: cwd)
-                var env = ProcessInfo.processInfo.environment
-                env["PATH"] = "\(ptDir):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-                env["ZPX_UNRESTRICTED"] = unres ? "1" : "0"
-                proc.environment = env
+                proc.currentDirectoryURL = self.resolvedWorkingDirectory(cwd)
+                proc.environment = self.buildExecutionEnvironment(ptDir: ptDir, unres: unres)
                 let outPipe = Pipe()
                 proc.standardOutput = outPipe
                 proc.standardError = outPipe
                 var stepOut = ""
                 var code: Int32 = 0
                 do {
+                    control.setActive(proc)
                     try proc.run()
                     let o = outPipe.fileHandleForReading.readDataToEndOfFile()
                     proc.waitUntilExit()
@@ -3176,6 +3288,7 @@ final class ZeroPhoenixRunner: ObservableObject {
                     code = -1
                     stepOut = "Error: \(error.localizedDescription)"
                 }
+                let cancelledAfter = control.clearIfMatches(proc)
                 let stepMs = Int(Date().timeIntervalSince(stepStart) * 1000)
                 if code != 0 { overallCode = code }
                 let trimmed = stepOut.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -3185,13 +3298,20 @@ final class ZeroPhoenixRunner: ObservableObject {
                 DispatchQueue.main.async {
                     self.outputText = snapshot
                 }
+                if cancelledAfter {
+                    wasCancelled = true
+                    accumulated += "\n⛔ Cancelled by user during step \(idx + 1).\n"
+                    break
+                }
                 if combo.stopOnError && code != 0 {
                     accumulated += "\n⛔ Stopped early on step \(idx + 1) (stopOnError enabled).\n"
                     break
                 }
             }
             let totalMs = Int(Date().timeIntervalSince(totalStart) * 1000)
-            let finalText = accumulated + "\n✓ Combo finished in \(totalMs)ms (exit \(overallCode))."
+            let finalText = accumulated + (wasCancelled
+                ? "\n⛔ Combo cancelled after \(totalMs)ms."
+                : "\n✓ Combo finished in \(totalMs)ms (exit \(overallCode)).")
             DispatchQueue.main.async {
                 self.outputText = finalText
                 self.lastExitCode = overallCode
@@ -3370,6 +3490,35 @@ final class ZeroPhoenixRunner: ObservableObject {
         "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
 
+    private func shellSplit(_ input: String) -> [String] {
+        var args: [String] = []
+        var current = ""
+        var inSingle = false
+        var inDouble = false
+        var escaped = false
+        for ch in input {
+            if escaped {
+                current.append(ch)
+                escaped = false
+            } else if ch == "\\" && !inSingle {
+                escaped = true
+            } else if ch == "'" && !inDouble {
+                inSingle.toggle()
+            } else if ch == "\"" && !inSingle {
+                inDouble.toggle()
+            } else if ch.isWhitespace && !inSingle && !inDouble {
+                if !current.isEmpty {
+                    args.append(current)
+                    current = ""
+                }
+            } else {
+                current.append(ch)
+            }
+        }
+        if !current.isEmpty { args.append(current) }
+        return args
+    }
+
     func buildShellCommandForCurrentTool() -> String {
         let cdPrefix = "cd \(shellQuote(workspaceDir)) && "
         let envPrefix = "PATH=\"\(platformToolsDir):/opt/homebrew/bin:/usr/local/bin:$PATH\" "
@@ -3458,13 +3607,15 @@ final class ZeroPhoenixRunner: ObservableObject {
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         proc.arguments = ["-e", script]
-        let errPipe = Pipe()
-        proc.standardError = errPipe
+        let outPipe = Pipe()
+        proc.standardOutput = outPipe
+        proc.standardError = outPipe
         do {
             try proc.run()
+            let errData = outPipe.fileHandleForReading.readDataToEndOfFile()
             proc.waitUntilExit()
             if proc.terminationStatus != 0 {
-                let err = String(data: errPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+                let err = String(data: errData, encoding: .utf8) ?? ""
                 outputText = "Terminal launch error: \(err)"
                 lastExitCode = proc.terminationStatus
             } else {
@@ -3499,9 +3650,13 @@ final class ZeroPhoenixRunner: ObservableObject {
         case .omnirescue:
             var args: [String] = [selectedTool.toolName]
             let a1 = arg1.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !a1.isEmpty { args.append(contentsOf: a1.split(separator: " ").map(String.init)) }
             let a2 = arg2.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !a2.isEmpty { args.append(contentsOf: a2.split(separator: " ").map(String.init)) }
+            if a1.contains("{arg2}") {
+                args.append(contentsOf: shellSplit(a1.replacingOccurrences(of: "{arg2}", with: shellQuote(a2))))
+            } else {
+                if !a1.isEmpty { args.append(contentsOf: shellSplit(a1)) }
+                if !a2.isEmpty { args.append(contentsOf: shellSplit(a2)) }
+            }
             execute(executable: omniRescuePath, arguments: args, label: selectedTool.title)
         case .adb:
             let exe = shellQuote("\(platformToolsDir)/adb")
@@ -3559,6 +3714,8 @@ final class ZeroPhoenixRunner: ObservableObject {
         }
 
         isRunning = true
+        let control = processControl
+        control.reset()
         outputText = "Running \(label)…"
         let startTime = Date()
 
@@ -3566,27 +3723,44 @@ final class ZeroPhoenixRunner: ObservableObject {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: executable)
             process.arguments = arguments
-            process.currentDirectoryURL = URL(fileURLWithPath: cwd)
-
-            var env = ProcessInfo.processInfo.environment
-            let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
-            env["PATH"] = "\(ptDir):/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:" + currentPath
-            env["ZPX_LLM_HOST"] = envHost
-            env["ZPX_LLM_PORT"] = envPort
-            env["ZPX_LLM_MODEL"] = envModel
-            env["ZPX_LLM_PATH"] = envPath
-            env["ZPX_UNRESTRICTED"] = isUnrestricted ? "1" : "0"
-            process.environment = env
+            process.currentDirectoryURL = self.resolvedWorkingDirectory(cwd)
+            process.environment = self.buildExecutionEnvironment(
+                ptDir: ptDir, unres: isUnrestricted,
+                host: envHost, port: envPort, model: envModel, path: envPath
+            )
 
             let pipe = Pipe()
             process.standardOutput = pipe
             process.standardError = pipe
 
+            let streamBuf = OutputStreamBuffer()
+            let readHandle = pipe.fileHandleForReading
+            readHandle.readabilityHandler = { handle in
+                let chunk = handle.availableData
+                if chunk.isEmpty {
+                    handle.readabilityHandler = nil
+                    return
+                }
+                if let textSnap = streamBuf.appendAndMaybeSnapshot(chunk) {
+                    DispatchQueue.main.async {
+                        self.outputText = textSnap
+                    }
+                }
+            }
+
             do {
+                control.setActive(process)
                 try process.run()
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 process.waitUntilExit()
-                let text = String(data: data, encoding: .utf8) ?? "<non-UTF8 output>"
+                readHandle.readabilityHandler = nil
+                let tail = readHandle.readDataToEndOfFile()
+                let finalData = streamBuf.finalize(tail: tail)
+                let wasCancelled = control.clearIfMatches(process)
+
+                var text = String(data: finalData, encoding: .utf8) ?? String(decoding: finalData, as: UTF8.self)
+                if wasCancelled {
+                    text += (text.isEmpty ? "" : "\n") + "⛔ Process stopped by user."
+                }
                 let status = process.terminationStatus
                 let elapsedMs = Int(Date().timeIntervalSince(startTime) * 1000)
                 await MainActor.run {
@@ -3598,6 +3772,8 @@ final class ZeroPhoenixRunner: ObservableObject {
                     if self.commandHistory.count > 200 { self.commandHistory.removeLast() }
                 }
             } catch {
+                readHandle.readabilityHandler = nil
+                _ = control.clearIfMatches(process)
                 await MainActor.run {
                     self.outputText = "Failed to launch process: \(error.localizedDescription)"
                     self.lastExitCode = -1
@@ -4393,6 +4569,17 @@ struct ContentView: View {
                     }
                     .buttonStyle(.bordered)
 
+                    if runner.isRunning {
+                        Button(action: { runner.stopCurrentProcess() }) {
+                            Label("STOP", systemImage: "stop.fill")
+                                .font(.system(size: 12, weight: .black))
+                                .padding(.horizontal, 6)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(t.danger)
+                        .keyboardShortcut(".", modifiers: .command)
+                    }
+
                     Button(action: { runner.runCurrentTool() }) {
                         Label(runner.isRunning ? "Running…" : "RUN", systemImage: "play.fill")
                             .font(.system(size: 12, weight: .black))
@@ -4715,6 +4902,9 @@ struct ZeroPhoenixApp: App {
                 categoryMenu(.vroot)
                 categoryMenu(.system)
                 Divider()
+                Button("Stop Running Process") { runner.stopCurrentProcess() }
+                    .keyboardShortcut(".", modifiers: .command)
+                    .disabled(!runner.isRunning)
                 Button("Run Self-Test Suite") { runner.runSelfTests() }
                     .keyboardShortcut("t", modifiers: .command)
                 Button("Clear Output") { runner.outputText = "" }
