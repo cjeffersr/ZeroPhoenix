@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SQLite3
 import SwiftUI
 
 enum ZpxWorkspacePlane: String, CaseIterable, Identifiable, Sendable {
@@ -2933,6 +2934,202 @@ struct OutputDiffLine: Identifiable, Sendable {
     let text: String
 }
 
+struct RunLedgerEntry: Identifiable, Codable, Sendable {
+    let id: Int64
+    let tsMs: Int64
+    let plane: String
+    let actionId: String
+    let targetId: String
+    let command: String
+    let exitCode: Int32
+    let durationMs: Int
+    let outputHash: String
+    let outputPreview: String
+    let fullOutput: String
+
+    var formattedDate: String {
+        let date = Date(timeIntervalSince1970: TimeInterval(tsMs) / 1000.0)
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return f.string(from: date)
+    }
+}
+
+final class RunLedgerStore: @unchecked Sendable {
+    private let lock = NSLock()
+    private var db: OpaquePointer?
+    let dbPath: String
+
+    init() {
+        let appSup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        let dir = appSup.appendingPathComponent("ZeroPhoenix", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        self.dbPath = dir.appendingPathComponent("run_ledger.sqlite").path
+        openAndInit()
+    }
+
+    deinit {
+        lock.withLock {
+            if let db = db {
+                sqlite3_close(db)
+                self.db = nil
+            }
+        }
+    }
+
+    private func openAndInit() {
+        lock.withLock {
+            var handle: OpaquePointer?
+            guard sqlite3_open(dbPath, &handle) == SQLITE_OK, let handle = handle else {
+                if let handle = handle { sqlite3_close(handle) }
+                return
+            }
+            self.db = handle
+            let sql = """
+            PRAGMA journal_mode=WAL;
+            PRAGMA synchronous=NORMAL;
+            CREATE TABLE IF NOT EXISTS runs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts_ms INTEGER NOT NULL,
+                plane TEXT NOT NULL,
+                action_id TEXT NOT NULL,
+                target_id TEXT NOT NULL,
+                command TEXT NOT NULL,
+                exit_code INTEGER NOT NULL,
+                duration_ms INTEGER NOT NULL,
+                output_hash TEXT NOT NULL,
+                output_preview TEXT NOT NULL,
+                full_output TEXT NOT NULL DEFAULT ''
+            );
+            CREATE INDEX IF NOT EXISTS idx_runs_plane_ts ON runs(plane, ts_ms DESC);
+            """
+            sqlite3_exec(handle, sql, nil, nil, nil)
+            // Migrate older core DBs that lacked full_output
+            sqlite3_exec(handle, "ALTER TABLE runs ADD COLUMN full_output TEXT NOT NULL DEFAULT '';", nil, nil, nil)
+        }
+    }
+
+    static func fnv1a64Hex(_ text: String) -> String {
+        var h: UInt64 = 14695981039346656037
+        for b in text.utf8 {
+            h ^= UInt64(b)
+            h = h &* 1099511628211
+        }
+        return String(format: "%016llx", h)
+    }
+
+    func record(
+        plane: String,
+        actionId: String,
+        targetId: String,
+        command: String,
+        exitCode: Int32,
+        durationMs: Int,
+        fullOutput: String
+    ) {
+        let tsMs = Int64(Date().timeIntervalSince1970 * 1000.0)
+        let hash = Self.fnv1a64Hex(fullOutput)
+        let preview = fullOutput
+            .replacingOccurrences(of: "\n", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .prefix(240)
+        let clippedFull = fullOutput.count > 250_000 ? String(fullOutput.prefix(250_000)) + "\n…[truncated at 250KB]" : fullOutput
+
+        lock.withLock {
+            guard let db = db else { return }
+            let sql = """
+            INSERT INTO runs (ts_ms, plane, action_id, target_id, command, exit_code, duration_ms, output_hash, output_preview, full_output)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+            """
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt = stmt else { return }
+            defer { sqlite3_finalize(stmt) }
+            let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+            sqlite3_bind_int64(stmt, 1, tsMs)
+            sqlite3_bind_text(stmt, 2, (plane as NSString).utf8String, -1, transient)
+            sqlite3_bind_text(stmt, 3, (actionId as NSString).utf8String, -1, transient)
+            sqlite3_bind_text(stmt, 4, (targetId as NSString).utf8String, -1, transient)
+            sqlite3_bind_text(stmt, 5, (command as NSString).utf8String, -1, transient)
+            sqlite3_bind_int(stmt, 6, exitCode)
+            sqlite3_bind_int64(stmt, 7, Int64(durationMs))
+            sqlite3_bind_text(stmt, 8, (hash as NSString).utf8String, -1, transient)
+            sqlite3_bind_text(stmt, 9, (String(preview) as NSString).utf8String, -1, transient)
+            sqlite3_bind_text(stmt, 10, (clippedFull as NSString).utf8String, -1, transient)
+            _ = sqlite3_step(stmt)
+        }
+    }
+
+    func fetchRecent(plane: String?, query: String, limit: Int = 150) -> [RunLedgerEntry] {
+        lock.withLock {
+            guard let db = db else { return [] }
+            var clauses: [String] = []
+            if let plane = plane, !plane.isEmpty {
+                clauses.append("plane = ?")
+            }
+            let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !q.isEmpty {
+                clauses.append("(action_id LIKE ? OR command LIKE ? OR target_id LIKE ? OR output_preview LIKE ?)")
+            }
+            let whereSQL = clauses.isEmpty ? "" : "WHERE " + clauses.joined(separator: " AND ")
+            let sql = """
+            SELECT id, ts_ms, plane, action_id, target_id, command, exit_code, duration_ms, output_hash, output_preview, full_output
+            FROM runs \(whereSQL)
+            ORDER BY id DESC LIMIT ?;
+            """
+            var stmt: OpaquePointer?
+            guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt = stmt else { return [] }
+            defer { sqlite3_finalize(stmt) }
+            let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+            var idx: Int32 = 1
+            if let plane = plane, !plane.isEmpty {
+                sqlite3_bind_text(stmt, idx, (plane as NSString).utf8String, -1, transient)
+                idx += 1
+            }
+            if !q.isEmpty {
+                let pat = "%\(q)%"
+                for _ in 0..<4 {
+                    sqlite3_bind_text(stmt, idx, (pat as NSString).utf8String, -1, transient)
+                    idx += 1
+                }
+            }
+            sqlite3_bind_int(stmt, idx, Int32(limit))
+
+            func colStr(_ col: Int32) -> String {
+                guard let ptr = sqlite3_column_text(stmt, col) else { return "" }
+                return String(cString: ptr)
+            }
+
+            var out: [RunLedgerEntry] = []
+            while sqlite3_step(stmt) == SQLITE_ROW {
+                out.append(RunLedgerEntry(
+                    id: sqlite3_column_int64(stmt, 0),
+                    tsMs: sqlite3_column_int64(stmt, 1),
+                    plane: colStr(2),
+                    actionId: colStr(3),
+                    targetId: colStr(4),
+                    command: colStr(5),
+                    exitCode: sqlite3_column_int(stmt, 6),
+                    durationMs: Int(sqlite3_column_int64(stmt, 7)),
+                    outputHash: colStr(8),
+                    outputPreview: colStr(9),
+                    fullOutput: colStr(10)
+                ))
+            }
+            return out
+        }
+    }
+
+    func clearAll() {
+        lock.withLock {
+            guard let db = db else { return }
+            sqlite3_exec(db, "DELETE FROM runs;", nil, nil, nil)
+        }
+    }
+}
+
 final class ProcessControlBox: @unchecked Sendable {
     private let lock = NSLock()
     private var activeProcess: Process?
@@ -3024,6 +3221,12 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var structuredFilter: String = ""
     @Published var connectedDevices: [ConnectedDeviceChip] = []
     @Published var activeTargetDeviceId: String = ""
+    private let runLedger = RunLedgerStore()
+    @Published var showLedgerSheet: Bool = false
+    @Published var ledgerEntries: [RunLedgerEntry] = []
+    @Published var ledgerPlaneFilter: ZpxWorkspacePlane = .all
+    @Published var ledgerSearch: String = ""
+
 
     @Published var isRunning: Bool = false
     @Published var lastExitCode: Int32 = 0
@@ -3138,6 +3341,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         scanHostBinaries()
         refreshTelemetry()
         refreshConnectedDevices()
+        reloadLedger()
         self.outputText = "ZeroPhoenix v2.0 Command Deck ready — \(allTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems · \(allCombos.count) Combo Pipelines · \(hostBinaries.count) live host binaries (Unrestricted Mode ON)."
     }
 
@@ -3362,6 +3566,78 @@ final class ZeroPhoenixRunner: ObservableObject {
             if let first = ZpxCategory.allCases.first(where: { $0.matches(plane) }) {
                 selectCategory(first)
             }
+        }
+    }
+
+    func reloadLedger() {
+        let store = runLedger
+        let planeStr: String? = ledgerPlaneFilter == .all ? nil : ledgerPlaneFilter.rawValue.lowercased()
+        let query = ledgerSearch
+        DispatchQueue.global(qos: .utility).async {
+            let rows = store.fetchRecent(plane: planeStr, query: query, limit: 150)
+            DispatchQueue.main.async {
+                self.ledgerEntries = rows
+            }
+        }
+    }
+
+    func recordLedgerRun(plane: String, actionId: String, targetId: String, command: String, exitCode: Int32, durationMs: Int, output: String) {
+        let store = runLedger
+        DispatchQueue.global(qos: .utility).async {
+            store.record(
+                plane: plane,
+                actionId: actionId,
+                targetId: targetId,
+                command: command,
+                exitCode: exitCode,
+                durationMs: durationMs,
+                fullOutput: output
+            )
+            DispatchQueue.main.async {
+                self.reloadLedger()
+            }
+        }
+    }
+
+    func loadLedgerEntryOutput(_ entry: RunLedgerEntry) {
+        if !outputText.isEmpty { previousOutputText = outputText }
+        outputText = entry.fullOutput.isEmpty ? entry.outputPreview : entry.fullOutput
+        lastExitCode = entry.exitCode
+        lastDurationMs = entry.durationMs
+        outputViewMode = .raw
+        showLedgerSheet = false
+    }
+
+    func diffAgainstLedgerEntry(_ entry: RunLedgerEntry) {
+        previousOutputText = entry.fullOutput.isEmpty ? entry.outputPreview : entry.fullOutput
+        outputViewMode = .diff
+        showLedgerSheet = false
+    }
+
+    func replayLedgerEntry(_ entry: RunLedgerEntry) {
+        showLedgerSheet = false
+        runInstantCommand(entry.command)
+    }
+
+    func clearLedger() {
+        let store = runLedger
+        DispatchQueue.global(qos: .utility).async {
+            store.clearAll()
+            DispatchQueue.main.async {
+                self.ledgerEntries = []
+            }
+        }
+    }
+
+    func exportLedgerJSON() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "zerophoenix_run_ledger.json"
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        if let data = try? encoder.encode(ledgerEntries) {
+            try? data.write(to: url)
         }
     }
 
@@ -3617,6 +3893,16 @@ final class ZeroPhoenixRunner: ObservableObject {
                     durationMs: totalMs
                 ), at: 0)
                 if self.commandHistory.count > 200 { self.commandHistory.removeLast() }
+                let comboPlane = (ZpxCategory(rawValue: combo.category)?.plane ?? .software).rawValue.lowercased()
+                self.recordLedgerRun(
+                    plane: comboPlane,
+                    actionId: "combo:\(combo.id)",
+                    targetId: self.activeTargetDeviceId,
+                    command: combo.steps.map { $0.command }.joined(separator: " && "),
+                    exitCode: overallCode,
+                    durationMs: totalMs,
+                    output: finalText
+                )
             }
         }
     }
@@ -4075,6 +4361,16 @@ final class ZeroPhoenixRunner: ObservableObject {
                     self.isRunning = false
                     self.commandHistory.insert(CommandHistoryEntry(label: label, command: cmdStr, exitCode: status, durationMs: elapsedMs), at: 0)
                     if self.commandHistory.count > 200 { self.commandHistory.removeLast() }
+                    let runPlane = self.selectedTool.category.plane.rawValue.lowercased()
+                    self.recordLedgerRun(
+                        plane: runPlane,
+                        actionId: label,
+                        targetId: self.activeTargetDeviceId,
+                        command: cmdStr,
+                        exitCode: status,
+                        durationMs: elapsedMs,
+                        output: finalOutputText.isEmpty ? "(no output)" : finalOutputText
+                    )
                 }
             } catch {
                 readHandle.readabilityHandler = nil
@@ -4087,6 +4383,151 @@ final class ZeroPhoenixRunner: ObservableObject {
                 }
             }
         }
+    }
+}
+
+struct RunLedgerSheetView: View {
+    @ObservedObject var runner: ZeroPhoenixRunner
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let t = runner.theme
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("SQLite WAL Run Ledger (\(runner.ledgerEntries.count) runs)")
+                        .font(.title3.bold())
+                        .foregroundStyle(t.textPrimary)
+                    Text("Persistent execution history across Mobile & Software planes — Load, Diff against current output, or Replay")
+                        .font(.caption)
+                        .foregroundStyle(t.textSecondary)
+                }
+                Spacer()
+                Button("Export JSON…") { runner.exportLedgerJSON() }
+                Button("Clear All") { runner.clearLedger() }
+                    .foregroundStyle(t.danger)
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(t.accent)
+            }
+
+            HStack(spacing: 8) {
+                HStack(spacing: 3) {
+                    ForEach(ZpxWorkspacePlane.allCases) { plane in
+                        let active = runner.ledgerPlaneFilter == plane
+                        Button {
+                            runner.ledgerPlaneFilter = plane
+                            runner.reloadLedger()
+                        } label: {
+                            Text(plane.rawValue)
+                                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                                .background(active ? t.accent : t.bgSurface)
+                                .foregroundStyle(active ? Color.black : t.textSecondary)
+                                .cornerRadius(6)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(3)
+                .background(t.bgElevated)
+                .cornerRadius(8)
+
+                TextField("Filter by action, command, target device, or output…", text: $runner.ledgerSearch)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { runner.reloadLedger() }
+
+                Button("Search") { runner.reloadLedger() }
+            }
+
+            if runner.ledgerEntries.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .font(.system(size: 28))
+                        .foregroundStyle(t.textSecondary)
+                    Text("No recorded runs match this filter.")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(t.textSecondary)
+                    Text("Every action or combo you run is automatically persisted in SQLite WAL mode.")
+                        .font(.caption)
+                        .foregroundStyle(t.textSecondary.opacity(0.8))
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 6) {
+                        ForEach(runner.ledgerEntries) { entry in
+                            VStack(alignment: .leading, spacing: 5) {
+                                HStack(spacing: 8) {
+                                    Text(entry.plane.uppercased())
+                                        .font(.system(size: 9, weight: .black, design: .monospaced))
+                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .background((entry.plane == "mobile" ? t.accent : t.accentSecondary).opacity(0.2))
+                                        .foregroundStyle(entry.plane == "mobile" ? t.accent : t.accentSecondary)
+                                        .cornerRadius(4)
+                                    Text(entry.actionId)
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(t.textPrimary)
+                                        .lineLimit(1)
+                                    if !entry.targetId.isEmpty {
+                                        Text(entry.targetId)
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundStyle(t.warning)
+                                            .lineLimit(1)
+                                    }
+                                    Spacer()
+                                    Text(entry.formattedDate)
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(t.textSecondary)
+                                    Text("\(entry.durationMs)ms")
+                                        .font(.system(size: 10, design: .monospaced))
+                                        .foregroundStyle(t.textSecondary)
+                                    Text("EXIT \(entry.exitCode)")
+                                        .font(.system(size: 9, weight: .black, design: .monospaced))
+                                        .padding(.horizontal, 6).padding(.vertical, 2)
+                                        .background((entry.exitCode == 0 ? t.success : t.danger).opacity(0.2))
+                                        .foregroundStyle(entry.exitCode == 0 ? t.success : t.danger)
+                                        .cornerRadius(4)
+                                }
+
+                                Text(entry.command)
+                                    .font(.system(size: 10.5, design: .monospaced))
+                                    .foregroundStyle(t.textSecondary)
+                                    .lineLimit(1)
+
+                                HStack(spacing: 8) {
+                                    Text("#\(entry.outputHash)")
+                                        .font(.system(size: 9.5, design: .monospaced))
+                                        .foregroundStyle(t.textSecondary.opacity(0.7))
+                                    Text(entry.outputPreview)
+                                        .font(.system(size: 10.5, design: .monospaced))
+                                        .foregroundStyle(t.textPrimary.opacity(0.8))
+                                        .lineLimit(1)
+                                    Spacer()
+                                    Button("Load") { runner.loadLedgerEntryOutput(entry) }
+                                        .font(.caption)
+                                    Button("Diff") { runner.diffAgainstLedgerEntry(entry) }
+                                        .font(.caption)
+                                    Button("Replay") { runner.replayLedgerEntry(entry) }
+                                        .font(.caption)
+                                        .disabled(runner.isRunning)
+                                }
+                            }
+                            .padding(10)
+                            .background(t.bgSurface)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
+                            .cornerRadius(8)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 860, height: 600)
+        .background(t.bgCanvas)
+        .preferredColorScheme(t.colorScheme)
+        .onAppear { runner.reloadLedger() }
     }
 }
 
@@ -5364,6 +5805,11 @@ struct ContentView: View {
                     }
 
                     Spacer()
+                    Button("Ledger (\(runner.ledgerEntries.count))") {
+                        runner.reloadLedger()
+                        runner.showLedgerSheet = true
+                    }
+                    .font(.caption)
                     Button("Save…") { runner.saveOutputToFile() }
                         .font(.caption)
                     Button("Copy") {
@@ -5497,6 +5943,9 @@ struct ContentView: View {
         .sheet(isPresented: $runner.showCombosSheet) {
             CombosSheetView(runner: runner)
         }
+        .sheet(isPresented: $runner.showLedgerSheet) {
+            RunLedgerSheetView(runner: runner)
+        }
     }
 }
 
@@ -5536,6 +5985,11 @@ struct ZeroPhoenixApp: App {
                     .keyboardShortcut("b", modifiers: [.command, .shift])
                 Button("Combo Pipelines…") { runner.showCombosSheet = true }
                     .keyboardShortcut("k", modifiers: [.command, .shift])
+                Button("Run Ledger & History…") {
+                    runner.reloadLedger()
+                    runner.showLedgerSheet = true
+                }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
                 Button("Paths & AI Settings…") { runner.showSettingsSheet = true }
                     .keyboardShortcut(",", modifiers: .command)
                 Divider()
