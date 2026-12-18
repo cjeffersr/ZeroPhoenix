@@ -1,5 +1,7 @@
 import AppKit
 import Foundation
+import IOKit
+import IOKit.usb
 import SQLite3
 import SwiftUI
 
@@ -2903,7 +2905,13 @@ struct ConnectedDeviceChip: Identifiable, Hashable, Sendable {
     let platform: String // "iOS" or "Android"
     let name: String
     let state: String
-    var icon: String { platform == "iOS" ? "iphone" : "candybarphone" }
+    var icon: String {
+        switch platform {
+        case "iOS": return "iphone"
+        case "Android": return "candybarphone"
+        default: return "bolt.horizontal.circle.fill"
+        }
+    }
     var shortId: String {
         if id.count <= 14 { return id }
         return String(id.prefix(8)) + "…" + String(id.suffix(4))
@@ -3130,6 +3138,145 @@ final class RunLedgerStore: @unchecked Sendable {
     }
 }
 
+final class IOKitUSBHotplugMonitor: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.zerophoenix.iokit.usb", qos: .utility)
+    private var notifyPort: IONotificationPortRef?
+    private var addedIterator: io_iterator_t = 0
+    private var removedIterator: io_iterator_t = 0
+    private var debounceWork: DispatchWorkItem?
+    private let onEvent: @Sendable (String) -> Void
+    private var isStarted = false
+
+    init(onEvent: @escaping @Sendable (String) -> Void) {
+        self.onEvent = onEvent
+    }
+
+    @discardableResult
+    func start() -> Bool {
+        guard !isStarted else { return true }
+        guard let port = IONotificationPortCreate(kIOMainPortDefault) else { return false }
+        IONotificationPortSetDispatchQueue(port, queue)
+        self.notifyPort = port
+
+        let ctx = Unmanaged.passUnretained(self).toOpaque()
+
+        let addedCallback: IOServiceMatchingCallback = { refcon, iterator in
+            guard let refcon = refcon else { return }
+            let monitor = Unmanaged<IOKitUSBHotplugMonitor>.fromOpaque(refcon).takeUnretainedValue()
+            let count = IOKitUSBHotplugMonitor.drainIterator(iterator)
+            if count > 0 { monitor.scheduleNotification("attached") }
+        }
+
+        let removedCallback: IOServiceMatchingCallback = { refcon, iterator in
+            guard let refcon = refcon else { return }
+            let monitor = Unmanaged<IOKitUSBHotplugMonitor>.fromOpaque(refcon).takeUnretainedValue()
+            let count = IOKitUSBHotplugMonitor.drainIterator(iterator)
+            if count > 0 { monitor.scheduleNotification("detached") }
+        }
+
+        let matchAdd = IOServiceMatching("IOUSBHostDevice")
+        let kr1 = IOServiceAddMatchingNotification(port, kIOFirstMatchNotification, matchAdd, addedCallback, ctx, &addedIterator)
+        if kr1 == KERN_SUCCESS {
+            _ = Self.drainIterator(addedIterator)
+        }
+
+        let matchRem = IOServiceMatching("IOUSBHostDevice")
+        let kr2 = IOServiceAddMatchingNotification(port, kIOTerminatedNotification, matchRem, removedCallback, ctx, &removedIterator)
+        if kr2 == KERN_SUCCESS {
+            _ = Self.drainIterator(removedIterator)
+        }
+
+        isStarted = (kr1 == KERN_SUCCESS || kr2 == KERN_SUCCESS)
+        return isStarted
+    }
+
+    func stop() {
+        debounceWork?.cancel()
+        debounceWork = nil
+        if addedIterator != 0 {
+            IOObjectRelease(addedIterator)
+            addedIterator = 0
+        }
+        if removedIterator != 0 {
+            IOObjectRelease(removedIterator)
+            removedIterator = 0
+        }
+        if let port = notifyPort {
+            IONotificationPortDestroy(port)
+            notifyPort = nil
+        }
+        isStarted = false
+    }
+
+    deinit {
+        stop()
+    }
+
+    private static func drainIterator(_ iterator: io_iterator_t) -> Int {
+        var count = 0
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            count += 1
+            IOObjectRelease(service)
+        }
+        return count
+    }
+
+    private func scheduleNotification(_ eventKind: String) {
+        debounceWork?.cancel()
+        let callback = onEvent
+        let item = DispatchWorkItem {
+            callback(eventKind)
+        }
+        debounceWork = item
+        queue.asyncAfter(deadline: .now() + 0.25, execute: item)
+    }
+
+    /// Directly inspects the IOKit USB registry for low-level bootloader/rescue devices (zero subprocesses).
+    static func scanLowLevelUSBDevices() -> [ConnectedDeviceChip] {
+        var iterator: io_iterator_t = 0
+        guard let matching = IOServiceMatching("IOUSBHostDevice") else { return [] }
+        guard IOServiceGetMatchingServices(kIOMainPortDefault, matching, &iterator) == KERN_SUCCESS else { return [] }
+        defer { IOObjectRelease(iterator) }
+
+        var chips: [ConnectedDeviceChip] = []
+        while case let service = IOIteratorNext(iterator), service != 0 {
+            defer { IOObjectRelease(service) }
+            let vid = (IORegistryEntryCreateCFProperty(service, "idVendor" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber)?.uint16Value ?? 0
+            let pid = (IORegistryEntryCreateCFProperty(service, "idProduct" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber)?.uint16Value ?? 0
+            guard vid != 0 else { continue }
+
+            let mode: (platform: String, label: String)? = {
+                switch (vid, pid) {
+                case (0x05AC, 0x1227): return ("DFU", "Apple DFU")
+                case (0x05AC, 0x1281): return ("Recovery", "Apple Recovery/iBoot")
+                case (0x05AC, 0x1222): return ("DFU", "Apple WTF")
+                case (0x05C6, 0x9008): return ("EDL", "Qualcomm EDL 9008")
+                case (0x05C6, 0x9091): return ("EDL", "Qualcomm Diag")
+                case (0x0E8D, 0x0003): return ("BROM", "MediaTek BROM")
+                case (0x0E8D, 0x2000): return ("BROM", "MediaTek Preloader")
+                case (0x04E8, 0x685D): return ("Odin", "Samsung Download")
+                case (0x18D1, 0xD00D), (0x18D1, 0x4EE0): return ("Fastboot", "Android Fastboot")
+                default: return nil
+                }
+            }()
+            guard let m = mode else { continue }
+
+            let prodName = (IORegistryEntryCreateCFProperty(service, "USB Product Name" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String)
+                ?? m.label
+            let serial = (IORegistryEntryCreateCFProperty(service, "USB Serial Number" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? String)
+                ?? String(format: "%04X:%04X", vid, pid)
+
+            chips.append(ConnectedDeviceChip(
+                id: serial,
+                platform: m.platform,
+                name: prodName.isEmpty ? m.label : prodName,
+                state: m.platform.lowercased()
+            ))
+        }
+        return chips
+    }
+}
+
 final class ProcessControlBox: @unchecked Sendable {
     private let lock = NSLock()
     private var activeProcess: Process?
@@ -3226,6 +3373,10 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var ledgerEntries: [RunLedgerEntry] = []
     @Published var ledgerPlaneFilter: ZpxWorkspacePlane = .all
     @Published var ledgerSearch: String = ""
+    private var usbMonitor: IOKitUSBHotplugMonitor?
+    @Published var usbHotplugActive: Bool = false
+    @Published var lastUsbEventText: String = ""
+
 
 
     @Published var isRunning: Bool = false
@@ -3342,6 +3493,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         refreshTelemetry()
         refreshConnectedDevices()
         reloadLedger()
+        startUSBHotplugMonitor()
         self.outputText = "ZeroPhoenix v2.0 Command Deck ready — \(allTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems · \(allCombos.count) Combo Pipelines · \(hostBinaries.count) live host binaries (Unrestricted Mode ON)."
     }
 
@@ -3519,13 +3671,14 @@ final class ZeroPhoenixRunner: ObservableObject {
             let pipe = Pipe()
             p.standardOutput = pipe
             p.standardError = Pipe()
-            var chips: [ConnectedDeviceChip] = []
+            var chips: [ConnectedDeviceChip] = IOKitUSBHotplugMonitor.scanLowLevelUSBDevices()
+            var seen = Set<String>(chips.map { $0.id })
             defer { try? pipe.fileHandleForReading.close() }
             if (try? p.run()) != nil {
                 let data = pipe.fileHandleForReading.readDataToEndOfFile()
                 p.waitUntilExit()
                 let raw = String(data: data, encoding: .utf8) ?? ""
-                var seen = Set<String>()
+                // seen already initialized with IOKit low-level USB devices
                 for line in raw.components(separatedBy: .newlines) {
                     let parts = line.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
                     guard parts.count >= 4 else { continue }
@@ -3558,6 +3711,20 @@ final class ZeroPhoenixRunner: ObservableObject {
         if !prev.isEmpty && arg2 == prev {
             arg2 = ""
         }
+    }
+
+    private func startUSBHotplugMonitor() {
+        let monitor = IOKitUSBHotplugMonitor { [weak self] eventKind in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                let f = DateFormatter()
+                f.dateFormat = "HH:mm:ss"
+                self.lastUsbEventText = "USB \(eventKind) · \(f.string(from: Date()))"
+                self.refreshConnectedDevices()
+            }
+        }
+        self.usbMonitor = monitor
+        self.usbHotplugActive = monitor.start()
     }
 
     func setWorkspacePlane(_ plane: ZpxWorkspacePlane) {
@@ -5580,10 +5747,16 @@ struct ContentView: View {
                 // Clickable Multi-Device Target Pills (shown in All & Mobile planes)
                 if runner.activePlane != .software {
                 HStack(spacing: 8) {
-                    Text("TARGETS")
-                        .font(.system(size: 9, weight: .black, design: .monospaced))
-                        .tracking(0.8)
-                        .foregroundStyle(t.textSecondary)
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(runner.usbHotplugActive ? t.success : t.textSecondary.opacity(0.4))
+                            .frame(width: 6, height: 6)
+                        Text(runner.usbHotplugActive ? "IOKit LIVE" : "TARGETS")
+                            .font(.system(size: 9, weight: .black, design: .monospaced))
+                            .tracking(0.7)
+                            .foregroundStyle(runner.usbHotplugActive ? t.success : t.textSecondary)
+                    }
+                    .help(runner.lastUsbEventText.isEmpty ? "IOKit USB hot-plug notifications active (iOS, Android, DFU, Recovery, EDL, BROM, Fastboot)" : runner.lastUsbEventText)
 
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
