@@ -11,6 +11,7 @@
 #include <fcntl.h>
 #include <functional>
 #include <poll.h>
+#include <semaphore>
 #include <signal.h>
 #include <string>
 #include <sys/wait.h>
@@ -30,9 +31,20 @@ struct PluginExecResult {
 
 class OutOfProcessPluginRunner {
 public:
+    static constexpr std::ptrdiff_t kMaxConcurrentWorkers = 16;
+
     static PluginExecResult run_isolated(
         const std::function<std::string()>& plugin_fn,
         int timeout_ms = 2000) {
+        static std::counting_semaphore<kMaxConcurrentWorkers> worker_sem(kMaxConcurrentWorkers);
+        struct PermitGuard {
+            std::counting_semaphore<kMaxConcurrentWorkers>& sem;
+            explicit PermitGuard(std::counting_semaphore<kMaxConcurrentWorkers>& s) : sem(s) { sem.acquire(); }
+            ~PermitGuard() { sem.release(); }
+            PermitGuard(const PermitGuard&) = delete;
+            PermitGuard& operator=(const PermitGuard&) = delete;
+        } permit(worker_sem);
+
         PluginExecResult res;
 
         int pipefd[2]{-1, -1};
@@ -43,12 +55,18 @@ public:
         ::fcntl(pipefd[0], F_SETFD, FD_CLOEXEC);
         ::fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
 
-        pid_t pid = ::fork();
-        if (pid < 0) {
-            res.err_no = errno;
-            ::close(pipefd[0]);
-            ::close(pipefd[1]);
-            return res;
+        constexpr std::size_t kMaxPluginPayloadBytes = 16 * 1024 * 1024;
+        pid_t pid = -1;
+        for (int attempt = 0; attempt < 5; ++attempt) {
+            pid = ::fork();
+            if (pid >= 0) break;
+            if (errno != EAGAIN || attempt == 4) {
+                res.err_no = errno;
+                ::close(pipefd[0]);
+                ::close(pipefd[1]);
+                return res;
+            }
+            ::usleep(static_cast<useconds_t>(2000 * (attempt + 1)));
         }
 
         if (pid == 0) {
@@ -67,17 +85,30 @@ public:
             ::signal(SIGSEGV, SIG_DFL);
             ::signal(SIGABRT, SIG_DFL);
             ::signal(SIGBUS, SIG_DFL);
+            ::signal(SIGFPE, SIG_DFL);
+            ::signal(SIGILL, SIG_DFL);
+
+            auto write_all = [out_fd](const void* data, std::size_t n) -> bool {
+                const char* p = static_cast<const char*>(data);
+                std::size_t rem = n;
+                while (rem > 0) {
+                    ssize_t w = ::write(out_fd, p, rem);
+                    if (w < 0) {
+                        if (errno == EINTR) continue;
+                        return false;
+                    }
+                    if (w == 0) return false;
+                    p += w;
+                    rem -= static_cast<std::size_t>(w);
+                }
+                return true;
+            };
 
             std::string out = plugin_fn();
+            if (out.size() > kMaxPluginPayloadBytes) out.resize(kMaxPluginPayloadBytes);
             uint32_t len = static_cast<uint32_t>(out.size());
-            (void)::write(out_fd, &len, sizeof(len));
-            const char* p = out.data();
-            size_t rem = out.size();
-            while (rem > 0) {
-                ssize_t w = ::write(out_fd, p, rem);
-                if (w <= 0) break;
-                p += w;
-                rem -= static_cast<size_t>(w);
+            if (write_all(&len, sizeof(len))) {
+                (void)write_all(out.data(), out.size());
             }
             ::close(out_fd);
             ::_exit(0);
@@ -104,8 +135,13 @@ public:
             int pr = ::poll(&pfd, 1, std::min(std::max(remain, 1), 25));
             if (pr > 0) {
                 ssize_t n = ::read(pipefd[0], buf.data(), buf.size());
-                if (n > 0) raw.append(buf.data(), static_cast<size_t>(n));
-                else if (n == 0) break;
+                if (n > 0) {
+                    std::size_t max_raw = kMaxPluginPayloadBytes + sizeof(uint32_t);
+                    if (raw.size() < max_raw) {
+                        std::size_t take = std::min(static_cast<std::size_t>(n), max_raw - raw.size());
+                        raw.append(buf.data(), take);
+                    }
+                } else if (n == 0) break;
                 else if (errno != EAGAIN && errno != EINTR) break;
             }
 
@@ -113,7 +149,13 @@ public:
             if (::waitpid(pid, &status, WNOHANG) == pid) {
                 for (;;) {
                     ssize_t n = ::read(pipefd[0], buf.data(), buf.size());
-                    if (n > 0) raw.append(buf.data(), static_cast<size_t>(n));
+                    if (n > 0) {
+                        std::size_t max_raw = kMaxPluginPayloadBytes + sizeof(uint32_t);
+                        if (raw.size() < max_raw) {
+                            std::size_t take = std::min(static_cast<std::size_t>(n), max_raw - raw.size());
+                            raw.append(buf.data(), take);
+                        }
+                    } else if (n < 0 && errno == EINTR) continue;
                     else break;
                 }
                 ::close(pipefd[0]);
