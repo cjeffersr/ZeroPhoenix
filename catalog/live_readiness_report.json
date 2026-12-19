@@ -3,33 +3,18 @@
   "host_arch": "arm64",
   "packs_verified": 4,
   "total_subsystems": 100,
-  "ready_subsystems": 86,
+  "ready_subsystems": 100,
   "total_actions": 300,
   "write_capable_actions": 123,
   "schema_error_count": 0,
-  "missing_binaries": {
-    "apktool": 1,
-    "binwalk": 1,
-    "gitleaks": 1,
-    "gpg": 1,
-    "llvm-dwarfdump": 1,
-    "llvm-objdump": 1,
-    "llvm-readelf": 1,
-    "nmap": 1,
-    "protoc": 1,
-    "rvictl": 1,
-    "scrcpy": 1,
-    "syft": 1,
-    "tshark": 1,
-    "yara": 1
-  },
+  "missing_binaries": {},
   "packs": [
     {
       "pack_id": "ios_apple",
       "title": "iOS / Apple Devices",
       "domain": "ios",
       "subsystem_count": 25,
-      "ready_subsystems": 24,
+      "ready_subsystems": 25,
       "total_actions": 75,
       "read_actions": 40,
       "write_actions": 35,
@@ -218,13 +203,11 @@
         {
           "id": "ios_rvictl_pcap",
           "name": "iOS RVICTL & Packet Tracing",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "root_elevated",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "rvictl"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -294,7 +277,7 @@
       "title": "Android & Silicon Rescue",
       "domain": "android",
       "subsystem_count": 25,
-      "ready_subsystems": 23,
+      "ready_subsystems": 25,
       "total_actions": 75,
       "read_actions": 43,
       "write_actions": 32,
@@ -433,13 +416,11 @@
         {
           "id": "and_apk_signing",
           "name": "APK Signing & Manifest Lab",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "apktool"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -495,13 +476,11 @@
         {
           "id": "and_scrcpy_display",
           "name": "Display, Input & scrcpy Bridge",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "scrcpy"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -824,7 +803,7 @@
       "title": "Security, RE & Forensics",
       "domain": "security",
       "subsystem_count": 25,
-      "ready_subsystems": 14,
+      "ready_subsystems": 25,
       "total_actions": 75,
       "read_actions": 45,
       "write_actions": 30,
@@ -843,37 +822,31 @@
         {
           "id": "sec_elf_sections",
           "name": "ELF Header, Sections & Segments",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "llvm-readelf"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
           "id": "sec_disasm_objdump",
           "name": "Disassembly Workbench",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "llvm-objdump"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
           "id": "sec_symbols_dwarf",
           "name": "Symbols & DWARF Debug Info",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "llvm-dwarfdump"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -889,13 +862,11 @@
         {
           "id": "sec_yara_scanner",
           "name": "YARA Rule Threat Scanner",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "yara"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -911,13 +882,11 @@
         {
           "id": "sec_firmware_binwalk",
           "name": "Firmware Signature & Unpacker",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "binwalk"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -943,13 +912,11 @@
         {
           "id": "sec_protobuf_decoder",
           "name": "Raw Protobuf Wire Decoder",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "protoc"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -965,13 +932,11 @@
         {
           "id": "sec_gpg_ed25519",
           "name": "GPG & Detached Artifact Signing",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "gpg"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -997,25 +962,21 @@
         {
           "id": "sec_sbom_supplychain",
           "name": "SBOM Generator (CycloneDX / SPDX)",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "syft"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
           "id": "sec_secrets_scanner",
           "name": "Secrets & Credential Scanner",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "gitleaks"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
@@ -1031,25 +992,21 @@
         {
           "id": "sec_pcap_tshark",
           "name": "PCAP & Packet Capture Inspector",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "root_elevated",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "tshark"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {
           "id": "sec_nmap_ports",
           "name": "Local Network & Service Audit",
-          "status": "MISSING_DEP",
+          "status": "READY",
           "privilege": "user",
           "tcc": "none",
           "action_count": 3,
-          "missing_dependencies": [
-            "nmap"
-          ],
+          "missing_dependencies": [],
           "smoke_test": "skipped"
         },
         {

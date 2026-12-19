@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ZeroPhoenix v3.0 Fast Standalone Dependency Provisioner (Skips already-installed tools)
-export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:/usr/local/bin:${PATH}"
+export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:/Library/Apple/usr/bin:/usr/local/bin:${PATH}"
 export HOMEBREW_NO_AUTO_UPDATE=1
 export HOMEBREW_NO_INSTALL_CLEANUP=1
 

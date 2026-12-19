@@ -131,6 +131,7 @@ def main() -> int:
         args.bundle_bin,
         Path("/opt/homebrew/bin"),
         Path("/opt/homebrew/opt/llvm/bin"),
+        Path("/Library/Apple/usr/bin"),
         Path("/usr/local/bin"),
     ):
         if d and d.is_dir():
