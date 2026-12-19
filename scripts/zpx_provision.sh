@@ -23,7 +23,7 @@ if [[ "${CHECK_ONLY}" == "0" ]]; then
     exit 1
   fi
   echo "==> Installing standalone CLI dependencies from ${BREWFILE}..."
-  brew bundle --file="${BREWFILE}" --no-lock || true
+  brew bundle --file="${BREWFILE}"
 
   PYTHON_BIN="$(command -v python3.12 || command -v python3)"
   if [[ ! -d "${VENV_DIR}" ]]; then

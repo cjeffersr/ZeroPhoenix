@@ -157,6 +157,10 @@ for helper in ios_misagent_helper.sh devicectl_helper.sh permission_helper.sh; d
   fi
 done
 
+echo "==> Cleaning stale signatures & extended attributes..."
+rm -rf "${APP_BUNDLE}/Contents/_CodeSignature"
+xattr -cr "${APP_BUNDLE}" 2>/dev/null || true
+
 SIGN_FLAGS=(--force --sign "${SIGN_ID}")
 if [[ "${SIGN_ID}" != "-" ]]; then
   SIGN_FLAGS+=(--options runtime --timestamp)
@@ -175,6 +179,10 @@ if [[ "${SIGN_ID}" != "-" && -f "${ENTITLEMENTS}" ]]; then
 else
   codesign "${SIGN_FLAGS[@]}" "${APP_BUNDLE}"
 fi
+
+echo "==> Verifying code signature..."
+codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
+plutil -lint "${CONTENTS}/Info.plist"
 
 if [[ -n "${NOTARY_PROFILE}" ]]; then
   if [[ "${SIGN_ID}" == "-" ]]; then
