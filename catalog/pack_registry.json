@@ -1,0 +1,101 @@
+{
+  "schema_version": "3.0",
+  "target_total_subsystems": 250,
+  "packs_per_wave": {
+    "wave_1": 4,
+    "wave_2": 3,
+    "wave_3": 3
+  },
+  "packs": [
+    {
+      "pack_id": "ios_apple",
+      "title": "iOS / Apple Devices",
+      "domain": "ios",
+      "wave": 1,
+      "target_subsystems": 25,
+      "status": "ready",
+      "manifest": "packs/01_ios_apple.json"
+    },
+    {
+      "pack_id": "android_silicon",
+      "title": "Android & Silicon Rescue",
+      "domain": "android",
+      "wave": 1,
+      "target_subsystems": 25,
+      "status": "ready",
+      "manifest": "packs/02_android_silicon.json"
+    },
+    {
+      "pack_id": "macos_darwin",
+      "title": "macOS & Darwin",
+      "domain": "macos",
+      "wave": 1,
+      "target_subsystems": 25,
+      "status": "ready",
+      "manifest": "packs/03_macos_darwin.json"
+    },
+    {
+      "pack_id": "security_re_forensics",
+      "title": "Security, RE & Forensics",
+      "domain": "security",
+      "wave": 1,
+      "target_subsystems": 25,
+      "status": "ready",
+      "manifest": "packs/04_security_re_forensics.json"
+    },
+    {
+      "pack_id": "networking_rf_mesh",
+      "title": "Networking, RF & Mesh",
+      "domain": "networking",
+      "wave": 2,
+      "target_subsystems": 25,
+      "status": "planned",
+      "manifest": "packs/05_networking_rf_mesh.json"
+    },
+    {
+      "pack_id": "hardware_embedded_bus",
+      "title": "Hardware, Embedded & Bus",
+      "domain": "hardware",
+      "wave": 2,
+      "target_subsystems": 25,
+      "status": "planned",
+      "manifest": "packs/06_hardware_embedded_bus.json"
+    },
+    {
+      "pack_id": "linux_arch_fleet",
+      "title": "Linux / Arch & Remote Fleet",
+      "domain": "linux",
+      "wave": 2,
+      "target_subsystems": 25,
+      "status": "planned",
+      "manifest": "packs/07_linux_arch_fleet.json"
+    },
+    {
+      "pack_id": "devops_containers_cloud",
+      "title": "DevOps, Containers & Cloud",
+      "domain": "devops",
+      "wave": 3,
+      "target_subsystems": 25,
+      "status": "planned",
+      "manifest": "packs/08_devops_containers_cloud.json"
+    },
+    {
+      "pack_id": "compilers_db_perf",
+      "title": "Compilers, Databases & Perf",
+      "domain": "engineering",
+      "wave": 3,
+      "target_subsystems": 25,
+      "status": "planned",
+      "manifest": "packs/09_compilers_db_perf.json"
+    },
+    {
+      "pack_id": "local_ai_media_auto",
+      "title": "Local AI, Media & Automation",
+      "domain": "ai_media",
+      "wave": 3,
+      "target_subsystems": 25,
+      "status": "planned",
+      "manifest": "packs/10_local_ai_media_auto.json"
+    }
+  ]
+}

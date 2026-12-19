@@ -1,0 +1,41 @@
+# ZeroPhoenix v3.0 Standalone Toolchain Brewfile (macOS arm64 / x86_64)
+# Install via: brew bundle --file=Brewfile.zerophoenix
+
+brew "python@3.12"
+brew "jq"
+brew "ripgrep"
+brew "fd"
+brew "sqlite"
+brew "openssl@3"
+brew "gnupg"
+brew "hyperfine"
+
+# iOS / Apple Devices
+brew "libusb"
+brew "libimobiledevice"
+brew "ideviceinstaller"
+brew "libplist"
+brew "usbmuxd"
+
+# Android & Mobile Reverse Engineering
+cask "android-platform-tools"
+brew "scrcpy"
+brew "apktool"
+brew "openjdk"
+
+# Security, Forensics & Binary Workbench
+brew "llvm"
+brew "binutils"
+brew "binwalk"
+brew "yara"
+brew "nmap"
+brew "wireshark"
+brew "syft"
+brew "gitleaks"
+brew "protobuf"
+
+# Hardware, Embedded & Media
+brew "esptool"
+brew "dfu-util"
+brew "open-ocd"
+brew "ffmpeg"

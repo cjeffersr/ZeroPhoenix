@@ -1,0 +1,949 @@
+{
+  "schema_version": "3.0",
+  "pack_id": "macos_darwin",
+  "title": "macOS & Darwin",
+  "domain": "macos",
+  "icon": "desktopcomputer",
+  "wave": 1,
+  "subsystems": [
+    {
+      "id": "mac_launchd_persistence",
+      "name": "Launchd Agents & Daemons",
+      "summary": "Audit LaunchAgents/LaunchDaemons and bootstrap/bootout services cleanly.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "launchctl"
+      ],
+      "smoke_test": "which launchctl",
+      "actions": [
+        {
+          "id": "mac_launchd_persistence_list_services",
+          "title": "List Loaded User Services",
+          "summary": "Show all active launchd jobs in the current GUI domain.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "launchctl list"
+        },
+        {
+          "id": "mac_launchd_persistence_audit_plists",
+          "title": "Audit Persistence Directories",
+          "summary": "List user and system LaunchAgents/LaunchDaemons plists.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ls -la ~/Library/LaunchAgents /Library/LaunchAgents /Library/LaunchDaemons"
+        },
+        {
+          "id": "mac_launchd_persistence_kickstart_svc",
+          "title": "Kickstart Launchd Service",
+          "summary": "Restart a target launchd service cleanly.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "launchctl kickstart -k \"${SERVICE_TARGET}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_apfs_snapshots",
+      "name": "APFS Snapshots & Volume Groups",
+      "summary": "Inspect APFS containers/snapshots and create or thin local snapshots.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "diskutil",
+        "tmutil"
+      ],
+      "smoke_test": "which tmutil",
+      "actions": [
+        {
+          "id": "mac_apfs_snapshots_apfs_list",
+          "title": "List APFS Containers & Volumes",
+          "summary": "Display complete APFS container, volume group, and capacity tree.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "diskutil apfs list"
+        },
+        {
+          "id": "mac_apfs_snapshots_list_snaps",
+          "title": "List Local APFS Snapshots",
+          "summary": "List Time Machine and local APFS snapshots on /.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "tmutil listlocalsnapshots /"
+        },
+        {
+          "id": "mac_apfs_snapshots_create_snap",
+          "title": "Create Local APFS Snapshot",
+          "summary": "Take an immediate local APFS snapshot before system changes.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "tmutil localsnapshot"
+        }
+      ]
+    },
+    {
+      "id": "mac_disk_nvme",
+      "name": "Disks, Partitions & NVMe Health",
+      "summary": "Inspect physical disks, SMART status, and verify volumes.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "diskutil"
+      ],
+      "smoke_test": "which diskutil",
+      "actions": [
+        {
+          "id": "mac_disk_nvme_disk_list",
+          "title": "List All Physical & Virtual Disks",
+          "summary": "Show attached internal/external disks and partition schemes.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "diskutil list"
+        },
+        {
+          "id": "mac_disk_nvme_smart_status",
+          "title": "Read SMART Status (disk0)",
+          "summary": "Check SMART health and NVMe metadata on disk0.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "diskutil info disk0 | grep -E 'Device / Media Name|SMART Status|Solid State|Disk Size'"
+        },
+        {
+          "id": "mac_disk_nvme_verify_vol",
+          "title": "Verify Target Volume",
+          "summary": "Run non-destructive filesystem verification on a target volume.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "diskutil verifyVolume \"${VOLUME_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_codesign_gatekeeper",
+      "name": "Code Signing & Gatekeeper",
+      "summary": "Verify app signatures, entitlements, Hardened Runtime, and Gatekeeper status.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "codesign",
+        "spctl"
+      ],
+      "smoke_test": "which spctl",
+      "actions": [
+        {
+          "id": "mac_codesign_gatekeeper_verify_app",
+          "title": "Strict Deep Codesign Verify",
+          "summary": "Verify full signature chain and sealed resources of an app.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "codesign -vvv --deep --strict \"${APP_PATH}\""
+        },
+        {
+          "id": "mac_codesign_gatekeeper_spctl_assess",
+          "title": "Assess Gatekeeper Policy",
+          "summary": "Check whether macOS Gatekeeper accepts an app for execution.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "spctl --assess --type execute -vv \"${APP_PATH}\""
+        },
+        {
+          "id": "mac_codesign_gatekeeper_sign_binary",
+          "title": "Sign Binary with Keychain ID",
+          "summary": "Sign a local binary with Hardened Runtime and timestamp.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "codesign --force --options runtime --timestamp --sign \"${SIGN_IDENTITY}\" \"${BIN_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_keychain_certs",
+      "name": "Keychain & Signing Identities",
+      "summary": "Inspect code-signing certificates, trust settings, and Keychain search list.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "security"
+      ],
+      "smoke_test": "which security",
+      "actions": [
+        {
+          "id": "mac_keychain_certs_list_identities",
+          "title": "List Code-Signing Identities",
+          "summary": "List all valid Developer ID and Apple Development certs in Keychain.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "security find-identity -v -p codesigning"
+        },
+        {
+          "id": "mac_keychain_certs_list_keychains",
+          "title": "List Active Keychains",
+          "summary": "Show Keychain search order for the current user.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "security list-keychains"
+        },
+        {
+          "id": "mac_keychain_certs_export_cert",
+          "title": "Export Public Cert PEM",
+          "summary": "Export a public certificate from Keychain by common name.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "security find-certificate -c \"${CERT_CN}\" -p > \"${OUT_PEM}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_unified_logging",
+      "name": "macOS Unified Logging (log)",
+      "summary": "Query predicate-filtered Unified Logs, stream live events, and export archives.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "log"
+      ],
+      "smoke_test": "which log",
+      "actions": [
+        {
+          "id": "mac_unified_logging_show_errors",
+          "title": "Show Recent System Errors",
+          "summary": "Display error/fault Unified Log entries from the last 15 minutes.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "log show --last 15m --style compact --predicate 'messageType >= 16' | tail -n 120"
+        },
+        {
+          "id": "mac_unified_logging_stream_sub",
+          "title": "Stream Subsystem Logs",
+          "summary": "Stream live Unified Logs for a specific bundle/subsystem.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "log stream --style compact --predicate 'subsystem == \"${SUBSYSTEM}\"'"
+        },
+        {
+          "id": "mac_unified_logging_collect_archive",
+          "title": "Collect .logarchive Bundle",
+          "summary": "Capture a timestamped macOS .logarchive for offline triage.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "log collect --last 30m --output \"${OUT_ARCHIVE}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_firewall_pf",
+      "name": "PF Firewall & Application Firewall",
+      "summary": "Inspect pfctl rulesets, socketfilterfw posture, and reload PF configs.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "pfctl"
+      ],
+      "smoke_test": "which pfctl",
+      "actions": [
+        {
+          "id": "mac_firewall_pf_alf_status",
+          "title": "Check Application Firewall",
+          "summary": "Inspect macOS Application Firewall global and stealth status.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "/usr/libexec/ApplicationFirewall/socketfilterfw --getglobalstate --getstealthmode --listapps"
+        },
+        {
+          "id": "mac_firewall_pf_pf_rules",
+          "title": "Show Active PF Rules",
+          "summary": "Print active Packet Filter rules and anchors.",
+          "mode": "read",
+          "privilege": "root_elevated",
+          "command": "pfctl -sr"
+        },
+        {
+          "id": "mac_firewall_pf_pf_validate",
+          "title": "Validate & Reload PF Config",
+          "summary": "Syntax-check and reload a PF ruleset file.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "pfctl -nf \"${PF_CONF}\" && pfctl -f \"${PF_CONF}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_power_thermal",
+      "name": "Power, Thermal & Apple Silicon",
+      "summary": "Inspect pmset assertions, wake reasons, battery health, and powermetrics.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "pmset",
+        "powermetrics"
+      ],
+      "smoke_test": "which pmset",
+      "actions": [
+        {
+          "id": "mac_power_thermal_pmset_status",
+          "title": "Read Battery, Assertions & Wake",
+          "summary": "Inspect battery state, sleep assertions, and last wake reason.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pmset -g batt && pmset -g assertions && pmset -g log | grep -i 'Wake reason' | tail -n 15"
+        },
+        {
+          "id": "mac_power_thermal_thermal_now",
+          "title": "Sample CPU/GPU/Thermal Telemetry",
+          "summary": "Run a single-sample Apple Silicon powermetrics snapshot.",
+          "mode": "read",
+          "privilege": "root_elevated",
+          "command": "powermetrics -n 1 --samplers cpu_power,gpu_power,thermal"
+        },
+        {
+          "id": "mac_power_thermal_caffeinate_run",
+          "title": "Hold Prevent-Sleep Assertion",
+          "summary": "Keep Mac awake for a specified duration in seconds.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "caffeinate -dims -t \"${SECONDS}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_process_mach",
+      "name": "Process & Mach Telemetry",
+      "summary": "Inspect top CPU/memory processes, process trees, and signal processes.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "ps",
+        "top"
+      ],
+      "smoke_test": "which ps",
+      "actions": [
+        {
+          "id": "mac_process_mach_top_cpu",
+          "title": "Top 25 CPU & Memory Processes",
+          "summary": "Snapshot top resource-consuming processes on macOS.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ps aux -r | head -n 26"
+        },
+        {
+          "id": "mac_process_mach_proc_sample",
+          "title": "Sample Process Call Stacks",
+          "summary": "Collect a 3-second call-stack sample of a PID.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "sample \"${PID}\" 3 -file \"${OUT_TXT}\""
+        },
+        {
+          "id": "mac_process_mach_signal_pid",
+          "title": "Send Signal to PID",
+          "summary": "Send TERM to a target process ID.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "kill -TERM \"${PID}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_spotlight_fsevents",
+      "name": "Spotlight & FSEvents Monitor",
+      "summary": "Inspect Spotlight indexing status, file metadata (mdls), and reindex volumes.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "mdutil",
+        "mdls"
+      ],
+      "smoke_test": "which mdutil",
+      "actions": [
+        {
+          "id": "mac_spotlight_fsevents_mdutil_status",
+          "title": "Check Spotlight Index Status",
+          "summary": "Show indexing status across all mounted volumes.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "mdutil -as"
+        },
+        {
+          "id": "mac_spotlight_fsevents_mdls_file",
+          "title": "Inspect File Spotlight Metadata",
+          "summary": "Dump extended Spotlight metadata attributes for a file.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "mdls \"${FILE_PATH}\""
+        },
+        {
+          "id": "mac_spotlight_fsevents_reindex_vol",
+          "title": "Rebuild Volume Spotlight Index",
+          "summary": "Trigger a clean Spotlight metadata reindex on a volume.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "mdutil -E \"${VOLUME_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_coreaudio_midi",
+      "name": "CoreAudio & MIDI Inspector",
+      "summary": "Enumerate CoreAudio devices, sample rates, and restart coreaudiod.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "system_profiler"
+      ],
+      "smoke_test": "which system_profiler",
+      "actions": [
+        {
+          "id": "mac_coreaudio_midi_audio_devices",
+          "title": "List CoreAudio Devices",
+          "summary": "Inspect all input/output audio hardware and sample rates.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "system_profiler SPAudioDataType"
+        },
+        {
+          "id": "mac_coreaudio_midi_midi_usb",
+          "title": "List Connected USB Audio/MIDI",
+          "summary": "Filter USB bus for audio and MIDI interfaces.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "system_profiler SPUSBDataType | grep -i -C 4 'Audio\\|MIDI'"
+        },
+        {
+          "id": "mac_coreaudio_midi_restart_audio",
+          "title": "Restart coreaudiod Daemon",
+          "summary": "Gracefully restart CoreAudio when audio routing stalls.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "killall coreaudiod"
+        }
+      ]
+    },
+    {
+      "id": "mac_display_metal",
+      "name": "Display, GPU & Metal Capabilities",
+      "summary": "Inspect connected displays, resolutions, Metal GPU families, and WindowServer.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "system_profiler"
+      ],
+      "smoke_test": "which system_profiler",
+      "actions": [
+        {
+          "id": "mac_display_metal_gpu_displays",
+          "title": "Inspect GPU & Display Modes",
+          "summary": "Dump Apple Silicon GPU cores, Metal support, and display modes.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "system_profiler SPDisplaysDataType"
+        },
+        {
+          "id": "mac_display_metal_ws_stats",
+          "title": "WindowServer CPU & Memory",
+          "summary": "Check WindowServer PID, RSS memory, and uptime.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ps -axo pid,pcpu,pmem,rss,etime,comm | grep WindowServer"
+        },
+        {
+          "id": "mac_display_metal_export_edid",
+          "title": "Export Display IORegistry",
+          "summary": "Dump AppleCLCD/Display EDID properties to a file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "ioreg -lw0 -r -c AppleCLCD2 > \"${OUT_TXT}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_users_dscl",
+      "name": "Users, Groups & Directory Services",
+      "summary": "Audit local accounts, admin group membership, and dscl records.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "dscl",
+        "id"
+      ],
+      "smoke_test": "which dscl",
+      "actions": [
+        {
+          "id": "mac_users_dscl_list_users",
+          "title": "List Local User Accounts",
+          "summary": "List non-system local accounts (UID >= 500).",
+          "mode": "read",
+          "privilege": "user",
+          "command": "dscl . list /Users UniqueID | awk '$2 >= 500'"
+        },
+        {
+          "id": "mac_users_dscl_admin_members",
+          "title": "Audit Admin Group Members",
+          "summary": "Show every user with local administrator membership.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "dscl . -read /Groups/admin GroupMembership"
+        },
+        {
+          "id": "mac_users_dscl_flush_dcache",
+          "title": "Flush Directory Service Cache",
+          "summary": "Flush local OpenDirectory/mDNS cache cleanly.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "dscacheutil -flushcache"
+        }
+      ]
+    },
+    {
+      "id": "mac_ssh_hardening",
+      "name": "SSH Keys, Agent & Config Audit",
+      "summary": "Inspect loaded SSH keys, sshd_config posture, and generate Ed25519 keys.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "ssh-keygen",
+        "ssh-add"
+      ],
+      "smoke_test": "which ssh-keygen",
+      "actions": [
+        {
+          "id": "mac_ssh_hardening_list_keys",
+          "title": "List SSH Agent & ~/.ssh Keys",
+          "summary": "Show loaded agent identities and key files in ~/.ssh.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ssh-add -l || true; ls -la ~/.ssh"
+        },
+        {
+          "id": "mac_ssh_hardening_audit_sshd",
+          "title": "Audit sshd Effective Config",
+          "summary": "Print effective sshd_config settings (PasswordAuth, RootLogin).",
+          "mode": "read",
+          "privilege": "root_elevated",
+          "command": "sshd -T | grep -E 'passwordauthentication|permitrootlogin|pubkeyauthentication|port'"
+        },
+        {
+          "id": "mac_ssh_hardening_gen_ed25519",
+          "title": "Generate Ed25519 SSH Key",
+          "summary": "Create a new Ed25519 keypair at the specified path.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "ssh-keygen -t ed25519 -C \"${KEY_COMMENT}\" -f \"${KEY_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_package_hygiene",
+      "name": "Package Manager Hygiene",
+      "summary": "Audit Homebrew, pip, and Cargo drift, outdated formulae, and cleanup.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "brew"
+      ],
+      "smoke_test": "brew --version",
+      "actions": [
+        {
+          "id": "mac_package_hygiene_brew_audit",
+          "title": "Check Brew Doctor & Outdated",
+          "summary": "List outdated Homebrew formulae/casks and run diagnostics.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "brew outdated && brew doctor || true"
+        },
+        {
+          "id": "mac_package_hygiene_brew_leaves",
+          "title": "List Top-Level Brew Leaves",
+          "summary": "Show explicitly installed Homebrew packages.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "brew leaves"
+        },
+        {
+          "id": "mac_package_hygiene_brew_cleanup",
+          "title": "Prune Stale Brew Caches",
+          "summary": "Remove old Homebrew downloads and unused dependencies.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "brew cleanup && brew autoremove"
+        }
+      ]
+    },
+    {
+      "id": "mac_network_scutil",
+      "name": "Network Interfaces, Routes & scutil",
+      "summary": "Inspect interfaces, routing tables, proxy config, and Wi-Fi diagnostics.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "ifconfig",
+        "scutil",
+        "netstat"
+      ],
+      "smoke_test": "which scutil",
+      "actions": [
+        {
+          "id": "mac_network_scutil_interfaces",
+          "title": "List Active Network Interfaces",
+          "summary": "Show hardware ports, IPs, and default routes.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "networksetup -listallhardwareports && netstat -rn -f inet | head -n 30"
+        },
+        {
+          "id": "mac_network_scutil_proxy_state",
+          "title": "Read System Proxy Settings",
+          "summary": "Inspect active HTTP/HTTPS/SOCKS/PAC proxies via scutil.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "scutil --proxy"
+        },
+        {
+          "id": "mac_network_scutil_renew_dhcp",
+          "title": "Renew DHCP Lease",
+          "summary": "Request a fresh DHCP lease on Wi-Fi/Ethernet interface.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "ipconfig set \"${IFACE}\" DHCP"
+        }
+      ]
+    },
+    {
+      "id": "mac_dns_mdns",
+      "name": "DNS, Resolvers & mDNSResponder",
+      "summary": "Inspect scoped DNS resolvers, browse Bonjour services, and flush DNS cache.",
+      "privilege": "root_elevated",
+      "tcc": "local_network",
+      "dependencies": [
+        "scutil",
+        "dns-sd"
+      ],
+      "smoke_test": "which dns-sd",
+      "actions": [
+        {
+          "id": "mac_dns_mdns_scutil_dns",
+          "title": "Inspect Active DNS Resolvers",
+          "summary": "Display all scoped and default DNS servers.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "scutil --dns | head -n 90"
+        },
+        {
+          "id": "mac_dns_mdns_browse_ssh",
+          "title": "Browse Local Bonjour Services",
+          "summary": "Discover local _ssh._tcp and _apple-mobdev2._tcp services.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "timeout 4 dns-sd -B _services._dns-sd._udp local. || true"
+        },
+        {
+          "id": "mac_dns_mdns_flush_dns",
+          "title": "Flush mDNSResponder Cache",
+          "summary": "Clear macOS DNS cache and restart mDNSResponder.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "dscacheutil -flushcache && killall -HUP mDNSResponder"
+        }
+      ]
+    },
+    {
+      "id": "mac_sysext_kext",
+      "name": "System Extensions & Kernel Exts",
+      "summary": "Audit installed macOS System Extensions, DriverKit drivers, and kexts.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "systemextensionsctl",
+        "kmutil"
+      ],
+      "smoke_test": "which systemextensionsctl",
+      "actions": [
+        {
+          "id": "mac_sysext_kext_list_sysext",
+          "title": "List System Extensions",
+          "summary": "Show all Network, EndpointSecurity, and DriverKit extensions.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "systemextensionsctl list"
+        },
+        {
+          "id": "mac_sysext_kext_list_kexts",
+          "title": "List Loaded Third-Party Kexts",
+          "summary": "Inspect any non-Apple kernel extensions loaded in Darwin.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "kmutil showloaded --list-only | grep -v 'com.apple.' || echo 'No third-party kexts loaded'"
+        },
+        {
+          "id": "mac_sysext_kext_export_ext",
+          "title": "Export Extension Inventory",
+          "summary": "Save System Extension and kext inventory to a log file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "systemextensionsctl list > \"${OUT_TXT}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_quarantine_xattr",
+      "name": "Quarantine & Extended Attributes",
+      "summary": "Inspect com.apple.quarantine/provenance xattrs and clear quarantine on verified files.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "xattr"
+      ],
+      "smoke_test": "which xattr",
+      "actions": [
+        {
+          "id": "mac_quarantine_xattr_list_xattr",
+          "title": "Inspect File Extended Attributes",
+          "summary": "Print all xattrs including quarantine and provenance metadata.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "xattr -lr \"${TARGET_PATH}\""
+        },
+        {
+          "id": "mac_quarantine_xattr_clear_quarantine",
+          "title": "Clear Quarantine Flag",
+          "summary": "Remove com.apple.quarantine from a verified local binary/app.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "xattr -dr com.apple.quarantine \"${TARGET_PATH}\""
+        },
+        {
+          "id": "mac_quarantine_xattr_set_xattr",
+          "title": "Write Custom Extended Attribute",
+          "summary": "Attach a custom metadata xattr key/value to a file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "xattr -w \"${XATTR_KEY}\" \"${XATTR_VAL}\" \"${TARGET_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_time_ntp",
+      "name": "Time, NTP & Forensic Clock Sync",
+      "summary": "Verify clock offset against NTP servers and inspect timed status.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "sntp"
+      ],
+      "smoke_test": "which sntp",
+      "actions": [
+        {
+          "id": "mac_time_ntp_check_drift",
+          "title": "Measure NTP Clock Drift",
+          "summary": "Query time.apple.com for millisecond offset without changing time.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "sntp time.apple.com"
+        },
+        {
+          "id": "mac_time_ntp_tz_info",
+          "title": "Show System Timezone & UTC",
+          "summary": "Display local timezone, ISO-8601 UTC timestamp, and uptime.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "date -u '+%Y-%m-%dT%H:%M:%SZ' && readlink /etc/localtime"
+        },
+        {
+          "id": "mac_time_ntp_sync_ntp",
+          "title": "Force NTP Clock Sync",
+          "summary": "Synchronize system clock with time.apple.com.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "sntp -sS time.apple.com"
+        }
+      ]
+    },
+    {
+      "id": "mac_memory_vm",
+      "name": "Virtual Memory, Swap & Pressure",
+      "summary": "Inspect vm_stat, memory_pressure, swap usage, and purge inactive disk cache.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "vm_stat",
+        "memory_pressure"
+      ],
+      "smoke_test": "which vm_stat",
+      "actions": [
+        {
+          "id": "mac_memory_vm_vm_summary",
+          "title": "Inspect VM Stat & Swap",
+          "summary": "Display page stats, compression ratio, and swap usage.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "vm_stat && sysctl vm.swapusage"
+        },
+        {
+          "id": "mac_memory_vm_mem_pressure",
+          "title": "Check Memory Pressure",
+          "summary": "Run macOS memory_pressure summary.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "memory_pressure -Q"
+        },
+        {
+          "id": "mac_memory_vm_purge_cache",
+          "title": "Purge Disk Buffer Cache",
+          "summary": "Flush inactive file caches for clean cold-start benchmarks.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "purge"
+        }
+      ]
+    },
+    {
+      "id": "mac_open_files_lsof",
+      "name": "Open Files & Listening Sockets (lsof)",
+      "summary": "Inspect listening TCP/UDP ports, open file descriptors, and locked volumes.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "lsof"
+      ],
+      "smoke_test": "which lsof",
+      "actions": [
+        {
+          "id": "mac_open_files_lsof_listen_ports",
+          "title": "List Listening TCP/UDP Sockets",
+          "summary": "Show every process listening on a network port.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "lsof -nP -iTCP -sTCP:LISTEN"
+        },
+        {
+          "id": "mac_open_files_lsof_by_pid",
+          "title": "Inspect Open Files for PID",
+          "summary": "List all open files and sockets held by a process ID.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "lsof -nP -p \"${PID}\""
+        },
+        {
+          "id": "mac_open_files_lsof_who_locks_vol",
+          "title": "Find Processes Locking Volume",
+          "summary": "Identify processes preventing a volume from ejecting.",
+          "mode": "read",
+          "privilege": "root_elevated",
+          "command": "lsof +D \"${VOLUME_PATH}\" | head -n 100"
+        }
+      ]
+    },
+    {
+      "id": "mac_cron_persistence",
+      "name": "Cron, Login Items & Shell Hooks",
+      "summary": "Audit user crontabs, shell rc hooks, and periodic scripts.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "crontab"
+      ],
+      "smoke_test": "which crontab",
+      "actions": [
+        {
+          "id": "mac_cron_persistence_show_cron",
+          "title": "Inspect User Crontab",
+          "summary": "Display scheduled cron jobs for the current user.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "crontab -l 2>/dev/null || echo 'No user crontab configured'"
+        },
+        {
+          "id": "mac_cron_persistence_shell_hooks",
+          "title": "Audit Shell Startup Files",
+          "summary": "List ~/.zshrc, ~/.zprofile, ~/.bash_profile, and /etc/paths.d.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ls -la ~/.zshrc ~/.zprofile ~/.bashrc /etc/paths.d 2>/dev/null || true"
+        },
+        {
+          "id": "mac_cron_persistence_backup_cron",
+          "title": "Backup Crontab to File",
+          "summary": "Save current crontab entries to a timestamped backup file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "crontab -l > \"${OUT_FILE}\" 2>/dev/null || true"
+        }
+      ]
+    },
+    {
+      "id": "mac_crash_spindump",
+      "name": "macOS CrashReporter & SpinDumps",
+      "summary": "List recent macOS DiagnosticReports and capture live spindumps.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "ls",
+        "spindump"
+      ],
+      "smoke_test": "which spindump",
+      "actions": [
+        {
+          "id": "mac_crash_spindump_list_reports",
+          "title": "List Recent DiagnosticReports",
+          "summary": "Show newest user and system crash/hang reports.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ls -lt ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports 2>/dev/null | head -n 40"
+        },
+        {
+          "id": "mac_crash_spindump_read_report",
+          "title": "Inspect Crash Report Header",
+          "summary": "Print top 100 lines of a selected .ips or .crash report.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "head -n 100 \"${REPORT_PATH}\""
+        },
+        {
+          "id": "mac_crash_spindump_capture_spin",
+          "title": "Capture Live SpinDump",
+          "summary": "Collect a 5-second spindump for a hung process.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "spindump \"${PID}\" 5 -file \"${OUT_TXT}\""
+        }
+      ]
+    },
+    {
+      "id": "mac_ioreg_hardware",
+      "name": "System Profiler & IORegistry Bus",
+      "summary": "Inspect USB, Thunderbolt, PCIe, and full Apple Silicon hardware specs.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "ioreg",
+        "system_profiler"
+      ],
+      "smoke_test": "which ioreg",
+      "actions": [
+        {
+          "id": "mac_ioreg_hardware_hw_overview",
+          "title": "Hardware & USB/TB Overview",
+          "summary": "Print Mac hardware overview and attached USB/Thunderbolt buses.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "system_profiler SPHardwareDataType SPUSBDataType SPThunderboltDataType"
+        },
+        {
+          "id": "mac_ioreg_hardware_ioreg_usb",
+          "title": "Dump IOUSBHostDevice Tree",
+          "summary": "Inspect live IOUSBHostDevice descriptors and vendor/product IDs.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ioreg -p IOUSB -l -w0 | grep -E 'USB Product Name|idVendor|idProduct|USB Serial Number'"
+        },
+        {
+          "id": "mac_ioreg_hardware_export_profile",
+          "title": "Export Hardware JSON Report",
+          "summary": "Write full system_profiler hardware JSON for inventory/triage.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "system_profiler -json SPHardwareDataType SPUSBDataType > \"${OUT_JSON}\""
+        }
+      ]
+    }
+  ]
+}

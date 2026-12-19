@@ -1,0 +1,949 @@
+{
+  "schema_version": "3.0",
+  "pack_id": "ios_apple",
+  "title": "iOS / Apple Devices",
+  "domain": "ios",
+  "icon": "iphone",
+  "wave": 1,
+  "subsystems": [
+    {
+      "id": "ios_coredevice_rsd",
+      "name": "CoreDevice & RSD Tunnels",
+      "summary": "Inspect iOS 17+ CoreDevice targets and manage Remote Service Discovery tunnels.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3",
+        "xcrun"
+      ],
+      "smoke_test": "pymobiledevice3 version",
+      "actions": [
+        {
+          "id": "ios_coredevice_rsd_list_devicectl",
+          "title": "List CoreDevice Targets",
+          "summary": "Enumerate paired iOS/iPadOS devices via devicectl.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "xcrun devicectl list devices"
+        },
+        {
+          "id": "ios_coredevice_rsd_list_usbmux",
+          "title": "List USB/Network Devices",
+          "summary": "List connected iOS devices via pymobiledevice3 usbmux.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 usbmux list"
+        },
+        {
+          "id": "ios_coredevice_rsd_start_tunneld",
+          "title": "Start RSD Tunnel Daemon",
+          "summary": "Launch pymobiledevice3 remote tunneld for iOS 17+ DVT/RSD.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "pymobiledevice3 remote tunneld"
+        }
+      ]
+    },
+    {
+      "id": "ios_lockdown_pairing",
+      "name": "Lockdown & Device Pairing",
+      "summary": "Query lockdown properties, pair new devices, and manage trust records.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 lockdown --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_lockdown_pairing_info",
+          "title": "Read Lockdown Info",
+          "summary": "Dump complete lockdown device metadata as JSON.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 lockdown info"
+        },
+        {
+          "id": "ios_lockdown_pairing_pair",
+          "title": "Pair Connected Device",
+          "summary": "Initiate host-device trust pairing handshake.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 lockdown pair"
+        },
+        {
+          "id": "ios_lockdown_pairing_unpair",
+          "title": "Unpair Connected Device",
+          "summary": "Remove host pairing record from the connected iOS device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 lockdown unpair"
+        }
+      ]
+    },
+    {
+      "id": "ios_dfu_recovery",
+      "name": "DFU & Recovery Mode Ops",
+      "summary": "Detect DFU/Recovery devices and trigger recovery/reboot transitions.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3",
+        "ioreg"
+      ],
+      "smoke_test": "ioreg -p IOUSB -w0 >/dev/null",
+      "actions": [
+        {
+          "id": "ios_dfu_recovery_detect_usb",
+          "title": "Detect Apple DFU/Recovery USB",
+          "summary": "Inspect IOUSB registry for Apple DFU (0x1227) or Recovery (0x1281).",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ioreg -p IOUSB -l -w0 | grep -E 'Apple Mobile Device|idProduct|idVendor'"
+        },
+        {
+          "id": "ios_dfu_recovery_enter_recovery",
+          "title": "Enter Recovery Mode",
+          "summary": "Transition paired iOS device into Recovery Mode.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 lockdown recovery"
+        },
+        {
+          "id": "ios_dfu_recovery_restart_device",
+          "title": "Restart iOS Device",
+          "summary": "Gracefully reboot connected iOS device via diagnostics.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 diagnostics restart"
+        }
+      ]
+    },
+    {
+      "id": "ios_ipsw_manifest",
+      "name": "IPSW & Firmware Manifests",
+      "summary": "Inspect IPSW archives, BuildManifest.plist, and signing compatibility.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "unzip",
+        "plutil"
+      ],
+      "smoke_test": "which plutil",
+      "actions": [
+        {
+          "id": "ios_ipsw_manifest_list_ipsw",
+          "title": "List IPSW Contents",
+          "summary": "List all firmware images and plists inside an IPSW archive.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "unzip -l \"${IPSW_PATH}\""
+        },
+        {
+          "id": "ios_ipsw_manifest_read_manifest",
+          "title": "Extract BuildManifest.plist",
+          "summary": "Print product version and build identities from IPSW BuildManifest.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "unzip -p \"${IPSW_PATH}\" BuildManifest.plist | plutil -p - | head -n 120"
+        },
+        {
+          "id": "ios_ipsw_manifest_extract_ipsw",
+          "title": "Unpack IPSW to Directory",
+          "summary": "Extract IPSW payload into a target inspection directory.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "unzip -o \"${IPSW_PATH}\" -d \"${OUT_DIR}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_provisioning_entitlements",
+      "name": "Provisioning & Entitlements",
+      "summary": "Inspect .mobileprovision profiles, team certificates, and Mach-O entitlements.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "security",
+        "codesign",
+        "plutil"
+      ],
+      "smoke_test": "which codesign",
+      "actions": [
+        {
+          "id": "ios_provisioning_entitlements_decode_profile",
+          "title": "Decode .mobileprovision",
+          "summary": "Verify CMS envelope and print embedded provisioning plist.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "security cms -D -i \"${PROFILE_PATH}\" | plutil -p -"
+        },
+        {
+          "id": "ios_provisioning_entitlements_dump_entitlements",
+          "title": "Dump App Entitlements",
+          "summary": "Extract XML entitlements from a signed iOS .app or binary.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "codesign -d --entitlements - --xml \"${APP_PATH}\""
+        },
+        {
+          "id": "ios_provisioning_entitlements_install_profile",
+          "title": "Install Profile to Device",
+          "summary": "Install a .mobileprovision or .mobileconfig onto connected iOS device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 profile install \"${PROFILE_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_crash_symbolicator",
+      "name": "Crash Reports & IPS Symbolicator",
+      "summary": "Pull .ips/.crash reports from iOS and symbolicate addresses with atos.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3",
+        "atos"
+      ],
+      "smoke_test": "which atos",
+      "actions": [
+        {
+          "id": "ios_crash_symbolicator_ls_crashes",
+          "title": "List Device Crash Reports",
+          "summary": "List stored crash and panic logs on connected iOS device.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 crash ls"
+        },
+        {
+          "id": "ios_crash_symbolicator_pull_crashes",
+          "title": "Pull Crash Logs Locally",
+          "summary": "Copy all crash and panic logs into a local triage folder.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "mkdir -p \"${OUT_DIR}\" && pymobiledevice3 crash pull \"${OUT_DIR}\""
+        },
+        {
+          "id": "ios_crash_symbolicator_clear_crashes",
+          "title": "Clear Device Crash Logs",
+          "summary": "Remove old crash logs from the connected iOS device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 crash clear"
+        }
+      ]
+    },
+    {
+      "id": "ios_backup_domains",
+      "name": "iOS Backup & Manifest.db",
+      "summary": "Create, inspect, and extract local Finder/MobileSync backups.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3",
+        "sqlite3"
+      ],
+      "smoke_test": "sqlite3 --version",
+      "actions": [
+        {
+          "id": "ios_backup_domains_backup_info",
+          "title": "Inspect Backup Info.plist",
+          "summary": "Read device metadata and encryption status from backup folder.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "plutil -p \"${BACKUP_DIR}/Info.plist\" | head -n 80"
+        },
+        {
+          "id": "ios_backup_domains_query_manifest",
+          "title": "Query Manifest.db Domains",
+          "summary": "List top app domains and file counts inside Manifest.db.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "sqlite3 \"${BACKUP_DIR}/Manifest.db\" \"SELECT domain, COUNT(*) FROM Files GROUP BY domain ORDER BY 2 DESC LIMIT 40;\""
+        },
+        {
+          "id": "ios_backup_domains_create_backup",
+          "title": "Create Full Local Backup",
+          "summary": "Run a full pymobiledevice3 backup2 archive to local storage.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "mkdir -p \"${BACKUP_DIR}\" && pymobiledevice3 backup2 backup --full \"${BACKUP_DIR}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_sysdiagnose_power",
+      "name": "Sysdiagnose & Power Telemetry",
+      "summary": "Read live battery/IORegistry telemetry and trigger full sysdiagnose captures.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 diagnostics --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_sysdiagnose_power_battery",
+          "title": "Read Battery Diagnostics",
+          "summary": "Read raw battery cycle count, temperature, and voltage.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 diagnostics battery single"
+        },
+        {
+          "id": "ios_sysdiagnose_power_ioregistry",
+          "title": "Dump Device IORegistry",
+          "summary": "Inspect hardware power/sensor tree from iOS IORegistry.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 diagnostics ioregistry"
+        },
+        {
+          "id": "ios_sysdiagnose_power_capture_sysdiag",
+          "title": "Capture Sysdiagnose Archive",
+          "summary": "Trigger and pull a sysdiagnose archive from the device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 crash sysdiagnose \"${OUT_DIR}/sysdiagnose.tar.gz\""
+        }
+      ]
+    },
+    {
+      "id": "ios_mdm_profiles",
+      "name": "MDM & Configuration Profiles",
+      "summary": "List, inspect, install, and remove iOS configuration profiles.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3",
+        "plutil"
+      ],
+      "smoke_test": "pymobiledevice3 profile --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_mdm_profiles_list_profiles",
+          "title": "List Installed Profiles",
+          "summary": "Display all configuration and MDM profiles on the device.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 profile list"
+        },
+        {
+          "id": "ios_mdm_profiles_inspect_mc",
+          "title": "Inspect .mobileconfig File",
+          "summary": "Print XML payload structure of a local .mobileconfig.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "plutil -p \"${PROFILE_PATH}\""
+        },
+        {
+          "id": "ios_mdm_profiles_remove_profile",
+          "title": "Remove Profile by ID",
+          "summary": "Uninstall a configuration profile by its PayloadIdentifier.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 profile remove \"${PROFILE_ID}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_simulator_simctl",
+      "name": "iOS Simulator & Runtimes",
+      "summary": "Manage Xcode Simulator devices, runtimes, push notifications, and boot state.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "xcrun"
+      ],
+      "smoke_test": "xcrun simctl help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_simulator_simctl_list_sims",
+          "title": "List Simulators & Runtimes",
+          "summary": "Show all installed iOS Simulator devices and runtimes.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "xcrun simctl list devices runtimes"
+        },
+        {
+          "id": "ios_simulator_simctl_boot_sim",
+          "title": "Boot Simulator Device",
+          "summary": "Boot a simulator by UDID and open Simulator.app.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "xcrun simctl boot \"${SIM_UDID}\" && open -a Simulator"
+        },
+        {
+          "id": "ios_simulator_simctl_send_push",
+          "title": "Inject APNs Push Payload",
+          "summary": "Deliver a local JSON push notification to a booted simulator app.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "xcrun simctl push booted \"${BUNDLE_ID}\" \"${PAYLOAD_JSON}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_apps_ipa",
+      "name": "iOS Apps & IPA Lifecycle",
+      "summary": "List installed bundles, install IPAs, and uninstall apps via pymobiledevice3.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 apps --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_apps_ipa_list_apps",
+          "title": "List Installed User Apps",
+          "summary": "List installed user apps with bundle IDs and versions.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 apps list --type User"
+        },
+        {
+          "id": "ios_apps_ipa_install_ipa",
+          "title": "Install Local IPA",
+          "summary": "Install a signed .ipa package onto the connected iOS device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 apps install \"${IPA_PATH}\""
+        },
+        {
+          "id": "ios_apps_ipa_uninstall_app",
+          "title": "Uninstall App by Bundle ID",
+          "summary": "Remove an installed app by bundle identifier.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 apps uninstall \"${BUNDLE_ID}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_ipa_diff",
+      "name": "IPA Build & Symbol Diffing",
+      "summary": "Compare two IPA bundles across files, Info.plist keys, and Mach-O symbols.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "unzip",
+        "diff",
+        "nm"
+      ],
+      "smoke_test": "which nm",
+      "actions": [
+        {
+          "id": "ios_ipa_diff_diff_contents",
+          "title": "Diff Two IPA File Lists",
+          "summary": "Compare file inventories between old and new IPA builds.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "diff -u <(unzip -Z1 \"${IPA_A}\" | sort) <(unzip -Z1 \"${IPA_B}\" | sort)"
+        },
+        {
+          "id": "ios_ipa_diff_plist_inspect",
+          "title": "Inspect IPA Info.plist",
+          "summary": "Extract and render Info.plist from an IPA bundle.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "unzip -p \"${IPA_A}\" 'Payload/*.app/Info.plist' | plutil -p -"
+        },
+        {
+          "id": "ios_ipa_diff_export_diff",
+          "title": "Save IPA Diff Report",
+          "summary": "Write unified IPA inventory diff to a report file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "diff -u <(unzip -Z1 \"${IPA_A}\" | sort) <(unzip -Z1 \"${IPA_B}\" | sort) > \"${OUT_FILE}\" || true"
+        }
+      ]
+    },
+    {
+      "id": "ios_syslog_live",
+      "name": "iOS Live Syslog & OSLog",
+      "summary": "Stream real-time iOS syslog with process/substring filtering and capture.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 syslog --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_syslog_live_stream_live",
+          "title": "Stream Live Syslog",
+          "summary": "Stream live iOS device syslog output.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 syslog live"
+        },
+        {
+          "id": "ios_syslog_live_filter_proc",
+          "title": "Filter Syslog by Process",
+          "summary": "Stream syslog entries matching a specific process name.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 syslog live --match \"${PROCESS_NAME}\""
+        },
+        {
+          "id": "ios_syslog_live_collect_archive",
+          "title": "Collect OSLog Archive",
+          "summary": "Collect an iOS .logarchive bundle for offline inspection.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 syslog collect \"${OUT_DIR}/ios.logarchive\""
+        }
+      ]
+    },
+    {
+      "id": "ios_afc_media",
+      "name": "AFC Media & File Transfer",
+      "summary": "Browse, pull, and push files in the iOS AFC media partition.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 afc --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_afc_media_ls_afc",
+          "title": "List AFC Root & DCIM",
+          "summary": "List directories in the iOS AFC media filesystem.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 afc ls / /DCIM"
+        },
+        {
+          "id": "ios_afc_media_pull_afc",
+          "title": "Pull AFC File/Directory",
+          "summary": "Download a file or folder from AFC to local disk.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 afc pull \"${REMOTE_PATH}\" \"${LOCAL_PATH}\""
+        },
+        {
+          "id": "ios_afc_media_push_afc",
+          "title": "Push File to AFC",
+          "summary": "Upload a local file into the iOS AFC media directory.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 afc push \"${LOCAL_PATH}\" \"${REMOTE_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_mounter_ddi",
+      "name": "Developer Disk Images (DDI)",
+      "summary": "Inspect mounted Developer Disk Images and auto-mount personalized DDIs.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 mounter --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_mounter_ddi_list_mounts",
+          "title": "List Mounted Images",
+          "summary": "Show currently mounted Developer/Personalized Disk Images.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 mounter list"
+        },
+        {
+          "id": "ios_mounter_ddi_auto_mount",
+          "title": "Auto-Mount Personalized DDI",
+          "summary": "Fetch and mount the matching Developer Disk Image.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 mounter auto-mount"
+        },
+        {
+          "id": "ios_mounter_ddi_unmount_ddi",
+          "title": "Unmount Developer Image",
+          "summary": "Unmount the active Developer Disk Image.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 mounter umount-developer"
+        }
+      ]
+    },
+    {
+      "id": "ios_dvt_processes",
+      "name": "DVT Process & Launch Inspector",
+      "summary": "List running iOS processes, inspect energy/CPU, and launch dev apps via DVT.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 developer dvt --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_dvt_processes_proclist",
+          "title": "List Running iOS Processes",
+          "summary": "Enumerate active PIDs and process names via DVT.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 developer dvt proclist"
+        },
+        {
+          "id": "ios_dvt_processes_sysmon",
+          "title": "Snapshot CPU & Memory",
+          "summary": "Capture a live sysmon process resource snapshot.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 developer dvt sysmon process single"
+        },
+        {
+          "id": "ios_dvt_processes_launch_app",
+          "title": "Launch App via DVT",
+          "summary": "Launch an installed bundle ID with stdout attached.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 developer dvt launch \"${BUNDLE_ID}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_screenshot_screen",
+      "name": "iOS Screenshot & Screen Ops",
+      "summary": "Capture PNG screenshots and inspect display attributes via DVT.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 developer dvt --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_screenshot_screen_capture_png",
+          "title": "Capture Device Screenshot",
+          "summary": "Save a lossless PNG screenshot from the connected iOS device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 developer dvt screenshot \"${OUT_PNG}\""
+        },
+        {
+          "id": "ios_screenshot_screen_device_info",
+          "title": "Read Display & Device Specs",
+          "summary": "Query hardware model, CPU architecture, and screen scale.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 lockdown info | grep -E 'ProductType|ProductVersion|HardwareModel|CPUArchitecture'"
+        },
+        {
+          "id": "ios_screenshot_screen_open_png",
+          "title": "Open Last Screenshot",
+          "summary": "Open the captured screenshot in macOS Preview.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "open \"${OUT_PNG}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_location_sim",
+      "name": "iOS Location Simulation",
+      "summary": "Inject simulated GPS coordinates or clear active location overrides.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 developer dvt simulate-location --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_location_sim_set_gps",
+          "title": "Set Simulated Coordinates",
+          "summary": "Override device GPS to target latitude and longitude.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 developer dvt simulate-location set -- \"${LAT}\" \"${LON}\""
+        },
+        {
+          "id": "ios_location_sim_clear_gps",
+          "title": "Clear Location Override",
+          "summary": "Restore real GPS location on the connected iOS device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 developer dvt simulate-location clear"
+        },
+        {
+          "id": "ios_location_sim_check_ddi",
+          "title": "Verify DDI Status",
+          "summary": "Check whether Developer Disk Image is mounted for simulation.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 mounter list"
+        }
+      ]
+    },
+    {
+      "id": "ios_rvictl_pcap",
+      "name": "iOS RVICTL & Packet Tracing",
+      "summary": "Create Remote Virtual Interfaces (rvi0) and capture iOS network traffic.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "rvictl",
+        "tcpdump"
+      ],
+      "smoke_test": "which rvictl",
+      "actions": [
+        {
+          "id": "ios_rvictl_pcap_list_rvi",
+          "title": "List Active RVI Interfaces",
+          "summary": "Show currently attached iOS Remote Virtual Interfaces.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "rvictl -l"
+        },
+        {
+          "id": "ios_rvictl_pcap_attach_rvi",
+          "title": "Attach RVI for UDID",
+          "summary": "Create an rvi0 interface for a connected iOS UDID.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "rvictl -s \"${UDID}\""
+        },
+        {
+          "id": "ios_rvictl_pcap_capture_rvi",
+          "title": "Capture RVI PCAP",
+          "summary": "Capture packets from rvi0 into a PCAP file.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "tcpdump -i rvi0 -w \"${OUT_PCAP}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_springboard_ui",
+      "name": "SpringBoard & Icon Layout",
+      "summary": "Inspect SpringBoard icon state, wallpaper, and interface orientation.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 springboard --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_springboard_ui_icon_state",
+          "title": "Dump SpringBoard Icon State",
+          "summary": "Read Home Screen pages, folders, and app positions.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 springboard state get"
+        },
+        {
+          "id": "ios_springboard_ui_orientation",
+          "title": "Get Interface Orientation",
+          "summary": "Query current SpringBoard screen orientation.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 springboard orientation"
+        },
+        {
+          "id": "ios_springboard_ui_save_icon_state",
+          "title": "Backup Icon Layout JSON",
+          "summary": "Export current Home Screen layout to a local JSON file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 springboard state get > \"${OUT_JSON}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_webinspector",
+      "name": "iOS WebInspector & Safari Debug",
+      "summary": "List inspectable WKWebView/Safari tabs and open remote debugger sessions.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 webinspector --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_webinspector_list_tabs",
+          "title": "List Inspectable Web Tabs",
+          "summary": "Enumerate open Safari and WKWebView debug targets.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 webinspector opened-tabs"
+        },
+        {
+          "id": "ios_webinspector_launch_url",
+          "title": "Open URL in Device Safari",
+          "summary": "Launch a target URL directly in Safari on the iOS device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 webinspector launch \"${TARGET_URL}\""
+        },
+        {
+          "id": "ios_webinspector_inspect_apps",
+          "title": "List WebInspector Apps",
+          "summary": "List apps exposing WebInspector contexts.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 webinspector js-shell --help"
+        }
+      ]
+    },
+    {
+      "id": "ios_mobilegestalt",
+      "name": "MobileGestalt & Hardware Keys",
+      "summary": "Query MobileGestalt hardware capabilities, baseband, and region keys.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "pymobiledevice3"
+      ],
+      "smoke_test": "pymobiledevice3 diagnostics mobilegestalt --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_mobilegestalt_query_hw",
+          "title": "Query Core Hardware Keys",
+          "summary": "Read ModelNumber, RegionInfo, SerialNumber, and ChipID.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 diagnostics mobilegestalt ModelNumber RegionInfo ProductType HardwarePlatform"
+        },
+        {
+          "id": "ios_mobilegestalt_query_custom",
+          "title": "Query Custom Gestalt Key",
+          "summary": "Query any arbitrary MobileGestalt key name.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "pymobiledevice3 diagnostics mobilegestalt \"${GESTALT_KEY}\""
+        },
+        {
+          "id": "ios_mobilegestalt_export_gestalt",
+          "title": "Export Hardware Profile",
+          "summary": "Save MobileGestalt key snapshot to JSON.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "pymobiledevice3 diagnostics mobilegestalt ModelNumber RegionInfo ProductType HardwarePlatform > \"${OUT_JSON}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_dataprotection_keychain",
+      "name": "iOS Data Protection & Entitlement Audit",
+      "summary": "Audit NSFileProtection classes and keychain access groups in signed iOS builds.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "codesign",
+        "plutil",
+        "otool"
+      ],
+      "smoke_test": "which otool",
+      "actions": [
+        {
+          "id": "ios_dataprotection_keychain_keychain_groups",
+          "title": "Audit Keychain Access Groups",
+          "summary": "Extract keychain-access-groups from app entitlements.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "codesign -d --entitlements - --xml \"${APP_PATH}\" | grep -A 10 'keychain-access-groups'"
+        },
+        {
+          "id": "ios_dataprotection_keychain_data_protection",
+          "title": "Check Data Protection Class",
+          "summary": "Inspect com.apple.developer.default-data-protection entitlement.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "codesign -d --entitlements - --xml \"${APP_PATH}\" | grep -A 3 'data-protection'"
+        },
+        {
+          "id": "ios_dataprotection_keychain_export_audit",
+          "title": "Export Entitlement Audit XML",
+          "summary": "Write full entitlement XML to an audit file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "codesign -d --entitlements - --xml \"${APP_PATH}\" > \"${OUT_XML}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_companion_os",
+      "name": "watchOS, tvOS & visionOS Companion",
+      "summary": "List, inspect, and deploy builds to paired Apple Watch, Apple TV, and Vision Pro.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "xcrun"
+      ],
+      "smoke_test": "xcrun devicectl --help >/dev/null",
+      "actions": [
+        {
+          "id": "ios_companion_os_list_all_apple",
+          "title": "List All Apple OS Targets",
+          "summary": "Enumerate iOS, watchOS, tvOS, and visionOS devices.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "xcrun devicectl list devices --columns name identifier hardwareProperties.platform deviceProperties.osVersionNumber"
+        },
+        {
+          "id": "ios_companion_os_install_companion",
+          "title": "Install App to Target",
+          "summary": "Deploy an .app/.ipa bundle to a companion device by ID.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "xcrun devicectl device install app --device \"${DEVICE_ID}\" \"${APP_PATH}\""
+        },
+        {
+          "id": "ios_companion_os_launch_companion",
+          "title": "Launch App on Target",
+          "summary": "Launch an installed bundle ID on a companion Apple device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "xcrun devicectl device process launch --device \"${DEVICE_ID}\" \"${BUNDLE_ID}\""
+        }
+      ]
+    },
+    {
+      "id": "ios_mac_dfu_cfgutil",
+      "name": "Apple Silicon Mac DFU & Configurator",
+      "summary": "Inspect Apple Silicon Macs in DFU/Recovery and run cfgutil workflows.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "ioreg",
+        "system_profiler"
+      ],
+      "smoke_test": "which system_profiler",
+      "actions": [
+        {
+          "id": "ios_mac_dfu_cfgutil_detect_mac_dfu",
+          "title": "Detect Mac DFU over USB-C",
+          "summary": "Scan USB bus for Apple Silicon Mac in DFU mode (PID 0x1227).",
+          "mode": "read",
+          "privilege": "user",
+          "command": "system_profiler SPUSBDataType | grep -A 12 -i 'Apple Mobile Device (DFU Mode)' || echo 'No Mac in DFU mode detected'"
+        },
+        {
+          "id": "ios_mac_dfu_cfgutil_cfgutil_list",
+          "title": "List Configurator Devices",
+          "summary": "List attached supervised/DFU Apple devices via cfgutil if installed.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "command -v cfgutil >/dev/null && cfgutil list || echo 'Install Apple Configurator Automation Tools'"
+        },
+        {
+          "id": "ios_mac_dfu_cfgutil_cfgutil_revive",
+          "title": "Revive Apple Silicon DFU",
+          "summary": "Non-destructively revive BridgeOS/iBoot on a DFU-connected Mac.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "cfgutil revive"
+        }
+      ]
+    }
+  ]
+}

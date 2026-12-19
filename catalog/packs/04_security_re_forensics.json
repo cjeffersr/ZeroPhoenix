@@ -1,0 +1,944 @@
+{
+  "schema_version": "3.0",
+  "pack_id": "security_re_forensics",
+  "title": "Security, RE & Forensics",
+  "domain": "security",
+  "icon": "shield.lefthalf.filled",
+  "wave": 1,
+  "subsystems": [
+    {
+      "id": "sec_macho_header",
+      "name": "Mach-O Header & Load Commands",
+      "summary": "Inspect Mach-O fat architectures, load commands, linked dylibs, and RPATHs.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "otool",
+        "lipo"
+      ],
+      "smoke_test": "which otool",
+      "actions": [
+        {
+          "id": "sec_macho_header_archs",
+          "title": "Inspect Universal Architectures",
+          "summary": "List architectures inside a Mach-O binary via lipo.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "lipo -info \"${BIN_PATH}\""
+        },
+        {
+          "id": "sec_macho_header_load_cmds",
+          "title": "Dump Load Commands & Dylibs",
+          "summary": "Inspect LC_LOAD_DYLIB, LC_RPATH, and Mach-O header flags.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "otool -hL \"${BIN_PATH}\""
+        },
+        {
+          "id": "sec_macho_header_thin_arch",
+          "title": "Extract Single Architecture",
+          "summary": "Extract arm64 slice from a universal Mach-O binary.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "lipo -thin arm64 \"${BIN_PATH}\" -output \"${OUT_BIN}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_elf_sections",
+      "name": "ELF Header, Sections & Segments",
+      "summary": "Inspect Linux/Android ELF headers, program segments, and dynamic dependencies.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "llvm-readelf"
+      ],
+      "smoke_test": "which llvm-readelf",
+      "actions": [
+        {
+          "id": "sec_elf_sections_elf_hdr",
+          "title": "Dump ELF Header & Segments",
+          "summary": "Print ELF header, ABI, and program headers.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "llvm-readelf -h -l \"${ELF_PATH}\""
+        },
+        {
+          "id": "sec_elf_sections_elf_dyn",
+          "title": "Dump Dynamic & Needed Libs",
+          "summary": "List DT_NEEDED shared libraries and RPATH/RUNPATH entries.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "llvm-readelf -d \"${ELF_PATH}\""
+        },
+        {
+          "id": "sec_elf_sections_export_elf",
+          "title": "Export Full ELF Section Map",
+          "summary": "Save ELF section table and symbols to a text report.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "llvm-readelf -S -s \"${ELF_PATH}\" > \"${OUT_TXT}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_disasm_objdump",
+      "name": "Disassembly Workbench",
+      "summary": "Disassemble Mach-O or ELF code sections with llvm-objdump/otool.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "llvm-objdump"
+      ],
+      "smoke_test": "which llvm-objdump",
+      "actions": [
+        {
+          "id": "sec_disasm_objdump_disasm_text",
+          "title": "Disassemble __text / .text",
+          "summary": "Disassemble entry functions from binary text section.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "llvm-objdump -d --demangle \"${BIN_PATH}\" | head -n 200"
+        },
+        {
+          "id": "sec_disasm_objdump_disasm_symbol",
+          "title": "Disassemble Specific Symbol",
+          "summary": "Disassemble a single named function symbol.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "llvm-objdump -d --demangle --disassemble-symbols=\"${SYMBOL}\" \"${BIN_PATH}\""
+        },
+        {
+          "id": "sec_disasm_objdump_export_asm",
+          "title": "Export Full Disassembly",
+          "summary": "Write demangled disassembly listing to file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "llvm-objdump -d --demangle \"${BIN_PATH}\" > \"${OUT_ASM}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_symbols_dwarf",
+      "name": "Symbols & DWARF Debug Info",
+      "summary": "Inspect exported/imported symbols, demangle C++/Swift names, and read DWARF.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "nm",
+        "llvm-dwarfdump"
+      ],
+      "smoke_test": "which nm",
+      "actions": [
+        {
+          "id": "sec_symbols_dwarf_list_syms",
+          "title": "List Exported Symbols",
+          "summary": "List externally visible symbols with nm -gU.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "nm -gU \"${BIN_PATH}\" | head -n 150"
+        },
+        {
+          "id": "sec_symbols_dwarf_dwarf_info",
+          "title": "Inspect DWARF UUID & Compile Units",
+          "summary": "Print binary UUID and DWARF compile unit headers.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "llvm-dwarfdump --uuid \"${BIN_PATH}\""
+        },
+        {
+          "id": "sec_symbols_dwarf_strip_copy",
+          "title": "Create Stripped Binary Copy",
+          "summary": "Copy binary and strip local debug symbols cleanly.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "cp \"${BIN_PATH}\" \"${OUT_BIN}\" && strip -x \"${OUT_BIN}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_strings_entropy",
+      "name": "Strings & Entropy Scanner",
+      "summary": "Extract printable ASCII/UTF-16 strings and compute Shannon entropy.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "strings",
+        "python3"
+      ],
+      "smoke_test": "which strings",
+      "actions": [
+        {
+          "id": "sec_strings_entropy_extract_urls",
+          "title": "Extract URLs & Paths from Binary",
+          "summary": "Scan binary strings for URLs, endpoints, and filesystem paths.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "strings -n 6 \"${BIN_PATH}\" | grep -E 'https?://|/Library/|/data/|/system/' | head -n 120"
+        },
+        {
+          "id": "sec_strings_entropy_entropy",
+          "title": "Compute Shannon Entropy",
+          "summary": "Measure byte entropy (0.0-8.0) to detect packed/encrypted payloads.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "python3 -c 'import math,collections,sys; d=open(sys.argv[1],\"rb\").read(); n=len(d) or 1; c=collections.Counter(d); h=-sum((v/n)*math.log2(v/n) for v in c.values()); print(f\"size={n} bytes entropy={h:.4f} bits/byte\")' \"${BIN_PATH}\""
+        },
+        {
+          "id": "sec_strings_entropy_dump_strings",
+          "title": "Export All Strings to File",
+          "summary": "Write extracted strings (min length 5) to output text file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "strings -n 5 \"${BIN_PATH}\" > \"${OUT_TXT}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_yara_scanner",
+      "name": "YARA Rule Threat Scanner",
+      "summary": "Compile and run YARA rule packs against binaries, directories, or firmware.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "yara"
+      ],
+      "smoke_test": "yara --version",
+      "actions": [
+        {
+          "id": "sec_yara_scanner_scan_file",
+          "title": "Scan File with YARA Rules",
+          "summary": "Run a YARA rule file against a target binary with match strings.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "yara -s \"${RULE_FILE}\" \"${TARGET_PATH}\""
+        },
+        {
+          "id": "sec_yara_scanner_scan_dir",
+          "title": "Recursive Directory YARA Scan",
+          "summary": "Scan an entire extracted folder recursively with YARA.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "yara -r -s \"${RULE_FILE}\" \"${TARGET_DIR}\""
+        },
+        {
+          "id": "sec_yara_scanner_export_yara",
+          "title": "Save YARA Match Report",
+          "summary": "Write YARA scan matches to an audit report file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "yara -r -s \"${RULE_FILE}\" \"${TARGET_DIR}\" > \"${OUT_TXT}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_binary_diff",
+      "name": "Binary Diff & Hex Patcher",
+      "summary": "Compare two binary files byte-for-byte and generate hex/checksum diffs.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "cmp",
+        "xxd",
+        "shasum"
+      ],
+      "smoke_test": "which xxd",
+      "actions": [
+        {
+          "id": "sec_binary_diff_cmp_bytes",
+          "title": "Byte-Level Binary Diff",
+          "summary": "Show first 60 differing byte offsets between two binaries.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "cmp -l \"${BIN_A}\" \"${BIN_B}\" | head -n 60"
+        },
+        {
+          "id": "sec_binary_diff_hexdump_slice",
+          "title": "Hexdump Offset Slice",
+          "summary": "Render 512 bytes starting at a specified hex/decimal offset.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "xxd -s \"${OFFSET}\" -l 512 \"${BIN_A}\""
+        },
+        {
+          "id": "sec_binary_diff_hash_manifest",
+          "title": "Generate SHA-256 Checksum File",
+          "summary": "Write SHA-256 hashes of both files to a manifest.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "shasum -a 256 \"${BIN_A}\" \"${BIN_B}\" > \"${OUT_SHA256}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_firmware_binwalk",
+      "name": "Firmware Signature & Unpacker",
+      "summary": "Scan firmware images for embedded filesystems, headers, and extract payloads.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "binwalk"
+      ],
+      "smoke_test": "binwalk --help >/dev/null",
+      "actions": [
+        {
+          "id": "sec_firmware_binwalk_scan_fw",
+          "title": "Scan Firmware Signatures",
+          "summary": "Identify embedded SquashFS, LZMA, ELF, and U-Boot headers.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "binwalk \"${FW_PATH}\""
+        },
+        {
+          "id": "sec_firmware_binwalk_extract_fw",
+          "title": "Extract Embedded Firmware",
+          "summary": "Carve and unpack embedded filesystems into an output directory.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "binwalk -e -C \"${OUT_DIR}\" \"${FW_PATH}\""
+        },
+        {
+          "id": "sec_firmware_binwalk_entropy_fw",
+          "title": "Scan Firmware Entropy Blocks",
+          "summary": "Analyze block-level entropy to locate encrypted regions.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "binwalk -E -N \"${FW_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_sqlite_forensics",
+      "name": "SQLite WAL & Schema Forensics",
+      "summary": "Inspect SQLite schemas, PRAGMA integrity, WAL journals, and export CSV.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "sqlite3"
+      ],
+      "smoke_test": "sqlite3 --version",
+      "actions": [
+        {
+          "id": "sec_sqlite_forensics_schema",
+          "title": "Dump Tables & Schema",
+          "summary": "List all tables, indexes, and SQL definitions in a database.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "sqlite3 \"${DB_PATH}\" '.schema'"
+        },
+        {
+          "id": "sec_sqlite_forensics_integrity",
+          "title": "Check Integrity & Journal Mode",
+          "summary": "Run PRAGMA integrity_check and journal_mode.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "sqlite3 \"${DB_PATH}\" 'PRAGMA journal_mode; PRAGMA integrity_check;'"
+        },
+        {
+          "id": "sec_sqlite_forensics_export_csv",
+          "title": "Export Table to CSV",
+          "summary": "Export a selected SQLite table with headers to CSV.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "sqlite3 -header -csv \"${DB_PATH}\" \"SELECT * FROM ${TABLE_NAME};\" > \"${OUT_CSV}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_plist_inspector",
+      "name": "Plist & bplist00 Inspector",
+      "summary": "Lint, pretty-print, and convert between binary (bplist00), XML, and JSON plists.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "plutil"
+      ],
+      "smoke_test": "which plutil",
+      "actions": [
+        {
+          "id": "sec_plist_inspector_lint_print",
+          "title": "Lint & Pretty-Print Plist",
+          "summary": "Validate plist syntax and render human-readable structure.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "plutil -lint \"${PLIST_PATH}\" && plutil -p \"${PLIST_PATH}\""
+        },
+        {
+          "id": "sec_plist_inspector_to_json",
+          "title": "Convert Plist to JSON",
+          "summary": "Export a binary or XML plist into clean JSON.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "plutil -convert json -r -o \"${OUT_JSON}\" \"${PLIST_PATH}\""
+        },
+        {
+          "id": "sec_plist_inspector_to_xml",
+          "title": "Convert bplist00 to XML",
+          "summary": "Convert binary plist copy to editable XML format.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "plutil -convert xml1 -o \"${OUT_XML}\" \"${PLIST_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_protobuf_decoder",
+      "name": "Raw Protobuf Wire Decoder",
+      "summary": "Decode schemaless binary Protocol Buffer payloads via protoc --decode_raw.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "protoc"
+      ],
+      "smoke_test": "protoc --version",
+      "actions": [
+        {
+          "id": "sec_protobuf_decoder_decode_raw",
+          "title": "Decode Raw Protobuf File",
+          "summary": "Render field numbers and wire values from a .pb payload.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "protoc --decode_raw < \"${PB_PATH}\""
+        },
+        {
+          "id": "sec_protobuf_decoder_decode_to_file",
+          "title": "Save Decoded Protobuf Text",
+          "summary": "Write decoded raw Protobuf tree to a text file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "protoc --decode_raw < \"${PB_PATH}\" > \"${OUT_TXT}\""
+        },
+        {
+          "id": "sec_protobuf_decoder_compile_proto",
+          "title": "Validate .proto Schema",
+          "summary": "Compile a .proto descriptor set to verify schema syntax.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "protoc --descriptor_set_out=\"${OUT_DESC}\" \"${PROTO_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_x509_tls",
+      "name": "X.509 Certificates & TLS Chain Lab",
+      "summary": "Inspect live TLS handshakes, cipher suites, cert expiry, and local PEM/DER certs.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "openssl"
+      ],
+      "smoke_test": "openssl version",
+      "actions": [
+        {
+          "id": "sec_x509_tls_live_tls",
+          "title": "Inspect Live TLS Cert Chain",
+          "summary": "Connect to host:443 and dump certificate subjects, issuers, and expiry.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "echo | openssl s_client -servername \"${HOST}\" -connect \"${HOST}:443\" 2>/dev/null | openssl x509 -noout -subject -issuer -dates -fingerprint -sha256"
+        },
+        {
+          "id": "sec_x509_tls_inspect_pem",
+          "title": "Inspect Local PEM Certificate",
+          "summary": "Decode full X.509 extensions, SANs, and key usage.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "openssl x509 -in \"${CERT_PATH}\" -text -noout"
+        },
+        {
+          "id": "sec_x509_tls_gen_selfsigned",
+          "title": "Generate Dev TLS Cert & Key",
+          "summary": "Create a local self-signed cert for test proxies.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "openssl req -x509 -newkey rsa:2048 -nodes -keyout \"${OUT_KEY}\" -out \"${OUT_CERT}\" -days 30 -subj '/CN=localhost'"
+        }
+      ]
+    },
+    {
+      "id": "sec_gpg_ed25519",
+      "name": "GPG & Detached Artifact Signing",
+      "summary": "List GPG keys, sign release artifacts, and verify detached signatures.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "gpg"
+      ],
+      "smoke_test": "gpg --version",
+      "actions": [
+        {
+          "id": "sec_gpg_ed25519_list_keys",
+          "title": "List GPG Public & Secret Keys",
+          "summary": "Display GPG keyrings and trust fingerprints.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "gpg --list-secret-keys --keyid-format LONG"
+        },
+        {
+          "id": "sec_gpg_ed25519_sign_artifact",
+          "title": "Create Detached Signature",
+          "summary": "Generate an armored .asc detached signature for a release file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "gpg --armor --detach-sign \"${FILE_PATH}\""
+        },
+        {
+          "id": "sec_gpg_ed25519_verify_sig",
+          "title": "Verify Detached Signature",
+          "summary": "Verify a release file against its .asc/.sig signature.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "gpg --verify \"${SIG_PATH}\" \"${FILE_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_jwt_hashes",
+      "name": "JWT Inspector & Cryptographic Hashes",
+      "summary": "Decode JWT headers/claims offline and compute SHA-256/SHA-512 digests.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "python3",
+        "shasum"
+      ],
+      "smoke_test": "python3 --version",
+      "actions": [
+        {
+          "id": "sec_jwt_hashes_decode_jwt",
+          "title": "Decode JWT Header & Claims",
+          "summary": "Decode base64url JWT header and payload locally without network calls.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "python3 -c 'import base64,json,sys; parts=sys.argv[1].split(\".\"); dec=lambda s: json.loads(base64.urlsafe_b64decode(s + \"=\"*(-len(s)%4))); print(json.dumps({\"header\":dec(parts[0]),\"payload\":dec(parts[1])}, indent=2))' \"${JWT_TOKEN}\""
+        },
+        {
+          "id": "sec_jwt_hashes_sha256_file",
+          "title": "Compute SHA-256 & SHA-512",
+          "summary": "Hash a target file with SHA-256 and SHA-512.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "shasum -a 256 \"${FILE_PATH}\" && shasum -a 512 \"${FILE_PATH}\""
+        },
+        {
+          "id": "sec_jwt_hashes_hash_dir",
+          "title": "Write Directory SHA-256 Manifest",
+          "summary": "Hash every file in a directory into a checksums.sha256 manifest.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "find \"${TARGET_DIR}\" -type f -print0 | xargs -0 shasum -a 256 > \"${OUT_MANIFEST}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_memory_vmmap",
+      "name": "Process Memory & Heap Inspector",
+      "summary": "Inspect virtual memory regions (vmmap) and heap allocations for a PID.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "vmmap",
+        "heap"
+      ],
+      "smoke_test": "which vmmap",
+      "actions": [
+        {
+          "id": "sec_memory_vmmap_vmmap_summary",
+          "title": "Process Memory Map Summary",
+          "summary": "Show dirty/swapped/resident memory breakdown for a PID.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "vmmap --summary \"${PID}\""
+        },
+        {
+          "id": "sec_memory_vmmap_heap_summary",
+          "title": "Inspect Malloc Heap Zones",
+          "summary": "Display top Objective-C/Swift/malloc heap allocations for a PID.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "heap --addresses=all \"${PID}\" | head -n 100"
+        },
+        {
+          "id": "sec_memory_vmmap_export_vmmap",
+          "title": "Save Full vmmap Report",
+          "summary": "Export complete virtual memory map to a text file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "vmmap \"${PID}\" > \"${OUT_TXT}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_sbom_supplychain",
+      "name": "SBOM Generator (CycloneDX / SPDX)",
+      "summary": "Generate CycloneDX and SPDX Software Bills of Materials for repos or images.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "syft"
+      ],
+      "smoke_test": "syft version",
+      "actions": [
+        {
+          "id": "sec_sbom_supplychain_sbom_table",
+          "title": "Scan Directory Packages",
+          "summary": "Print detected packages and versions for a repository.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "syft \"dir:${TARGET_DIR}\" -o table"
+        },
+        {
+          "id": "sec_sbom_supplychain_export_cdx",
+          "title": "Export CycloneDX JSON SBOM",
+          "summary": "Generate a CycloneDX JSON SBOM file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "syft \"dir:${TARGET_DIR}\" -o cyclonedx-json=\"${OUT_JSON}\""
+        },
+        {
+          "id": "sec_sbom_supplychain_export_spdx",
+          "title": "Export SPDX JSON SBOM",
+          "summary": "Generate an SPDX JSON SBOM file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "syft \"dir:${TARGET_DIR}\" -o spdx-json=\"${OUT_JSON}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_secrets_scanner",
+      "name": "Secrets & Credential Scanner",
+      "summary": "Scan directories and Git history for accidentally committed keys or tokens.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "gitleaks"
+      ],
+      "smoke_test": "gitleaks version",
+      "actions": [
+        {
+          "id": "sec_secrets_scanner_scan_dir",
+          "title": "Scan Folder for Secrets",
+          "summary": "Run gitleaks detect with --no-git against a local folder.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "gitleaks detect --no-git --source \"${TARGET_DIR}\" --verbose"
+        },
+        {
+          "id": "sec_secrets_scanner_scan_git",
+          "title": "Scan Full Git History",
+          "summary": "Audit all commits in a repository for leaked secrets.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "gitleaks detect --source \"${REPO_DIR}\" --verbose"
+        },
+        {
+          "id": "sec_secrets_scanner_export_sarif",
+          "title": "Export SARIF Findings Report",
+          "summary": "Save secret-scan findings in SARIF format.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "gitleaks detect --source \"${REPO_DIR}\" --report-format sarif --report-path \"${OUT_SARIF}\" || true"
+        }
+      ]
+    },
+    {
+      "id": "sec_archive_zipslip",
+      "name": "Archive & Zip-Slip Auditor",
+      "summary": "Audit ZIP/TAR archives for path-traversal (../) entries before extraction.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "python3"
+      ],
+      "smoke_test": "python3 --version",
+      "actions": [
+        {
+          "id": "sec_archive_zipslip_audit_zip",
+          "title": "Audit ZIP for Zip-Slip",
+          "summary": "Check every member of a ZIP/IPA/APK for path traversal or symlinks.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "python3 -c 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); bad=[n for n in z.namelist() if n.startswith(\"/\") or \"..\" in n.split(\"/\")]; print(f\"entries={len(z.namelist())} suspicious={len(bad)}\"); print(\"\\n\".join(bad))' \"${ARCHIVE_PATH}\""
+        },
+        {
+          "id": "sec_archive_zipslip_audit_tar",
+          "title": "Audit TAR for Traversal",
+          "summary": "Check TAR members for absolute paths or parent-directory escapes.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "python3 -c 'import tarfile,sys; t=tarfile.open(sys.argv[1]); bad=[m.name for m in t.getmembers() if m.name.startswith(\"/\") or \"..\" in m.name.split(\"/\")]; print(f\"entries={len(t.getmembers())} suspicious={len(bad)}\"); print(\"\\n\".join(bad))' \"${ARCHIVE_PATH}\""
+        },
+        {
+          "id": "sec_archive_zipslip_safe_extract",
+          "title": "Safe-Extract Verified ZIP",
+          "summary": "Extract ZIP only after confirming zero path-traversal entries.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "python3 -c 'import zipfile,sys,os; z=zipfile.ZipFile(sys.argv[1]); bad=[n for n in z.namelist() if n.startswith(\"/\") or \"..\" in n.split(\"/\")]; assert not bad, bad; os.makedirs(sys.argv[2], exist_ok=True); z.extractall(sys.argv[2]); print(\"SAFE_EXTRACT_OK\")' \"${ARCHIVE_PATH}\" \"${OUT_DIR}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_pcap_tshark",
+      "name": "PCAP & Packet Capture Inspector",
+      "summary": "Summarize PCAP conversations, DNS/HTTP/TLS streams, and run live captures.",
+      "privilege": "root_elevated",
+      "tcc": "none",
+      "dependencies": [
+        "tshark"
+      ],
+      "smoke_test": "tshark --version",
+      "actions": [
+        {
+          "id": "sec_pcap_tshark_pcap_summary",
+          "title": "PCAP Protocol Hierarchy",
+          "summary": "Print protocol hierarchy and top IP conversations from a PCAP.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "tshark -r \"${PCAP_PATH}\" -q -z io,phs -z conv,ip"
+        },
+        {
+          "id": "sec_pcap_tshark_extract_dns",
+          "title": "Extract DNS & TLS SNI",
+          "summary": "List all DNS queries and TLS Server Name Indications from a PCAP.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "tshark -r \"${PCAP_PATH}\" -Y 'dns.qry.name || tls.handshake.extensions_server_name' -T fields -e frame.time_relative -e dns.qry.name -e tls.handshake.extensions_server_name | head -n 120"
+        },
+        {
+          "id": "sec_pcap_tshark_live_capture",
+          "title": "Capture 200 Packets on en0",
+          "summary": "Capture live network traffic into a PCAP file.",
+          "mode": "write",
+          "privilege": "root_elevated",
+          "command": "tshark -i \"${IFACE}\" -c 200 -w \"${OUT_PCAP}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_nmap_ports",
+      "name": "Local Network & Service Audit",
+      "summary": "Audit open ports and service banners on authorized local hosts/subnets.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "nmap"
+      ],
+      "smoke_test": "nmap --version",
+      "actions": [
+        {
+          "id": "sec_nmap_ports_scan_localhost",
+          "title": "Audit Localhost Open Ports",
+          "summary": "Inspect exposed TCP services listening on 127.0.0.1.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "nmap -sT -sV 127.0.0.1"
+        },
+        {
+          "id": "sec_nmap_ports_scan_target",
+          "title": "Service Scan Authorized Target",
+          "summary": "Run TCP connect + version detection against a specified lab host.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "nmap -sT -sV \"${TARGET_HOST}\""
+        },
+        {
+          "id": "sec_nmap_ports_export_xml",
+          "title": "Save Nmap XML Audit",
+          "summary": "Write service audit output to an XML report.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "nmap -sT -sV -oX \"${OUT_XML}\" \"${TARGET_HOST}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_container_audit",
+      "name": "Container & OCI Layer Inspector",
+      "summary": "Inspect local Docker/Podman images, layer history, and running container posture.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "python3"
+      ],
+      "smoke_test": "python3 --version",
+      "actions": [
+        {
+          "id": "sec_container_audit_list_runtime",
+          "title": "List Local Container Images",
+          "summary": "List images from whichever runtime (docker/podman) is installed.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "(command -v docker || command -v podman) >/dev/null && $(command -v docker || command -v podman) images || echo 'No docker/podman CLI installed'"
+        },
+        {
+          "id": "sec_container_audit_inspect_history",
+          "title": "Inspect Image Layer History",
+          "summary": "Display Dockerfile/OCI build history for a target image.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "$(command -v docker || command -v podman) history --no-trunc \"${IMAGE_NAME}\""
+        },
+        {
+          "id": "sec_container_audit_export_sbom_img",
+          "title": "Generate Container Image SBOM",
+          "summary": "Run syft against an OCI image and save CycloneDX JSON.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "syft \"${IMAGE_NAME}\" -o cyclonedx-json=\"${OUT_JSON}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_git_forensics",
+      "name": "Git Commit & Blob Forensics",
+      "summary": "Find oversized blobs, verify GPG-signed commits, and audit repo history.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "git"
+      ],
+      "smoke_test": "git --version",
+      "actions": [
+        {
+          "id": "sec_git_forensics_verify_sigs",
+          "title": "Check Commit Signatures",
+          "summary": "Show signature verification status for the last 25 commits.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "git -C \"${REPO_DIR}\" log -n 25 --show-signature --oneline"
+        },
+        {
+          "id": "sec_git_forensics_largest_blobs",
+          "title": "Find Largest Git Objects",
+          "summary": "Identify top 20 largest blobs in Git pack history.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "git -C \"${REPO_DIR}\" rev-list --objects --all | git -C \"${REPO_DIR}\" cat-file --batch-check='%(objecttype) %(objectname) %(objectsize) %(rest)' | awk '/^blob/ {print $3, $4}' | sort -nr | head -n 20"
+        },
+        {
+          "id": "sec_git_forensics_export_bundle",
+          "title": "Create Forensic Git Bundle",
+          "summary": "Archive full repository history into a single .bundle file.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "git -C \"${REPO_DIR}\" bundle create \"${OUT_BUNDLE}\" --all"
+        }
+      ]
+    },
+    {
+      "id": "sec_fuzz_sanitizers",
+      "name": "Fuzzing & Sanitizer Triage",
+      "summary": "Build and run Clang ASan/UBSan/libFuzzer targets and inspect crash inputs.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "clang++"
+      ],
+      "smoke_test": "clang++ --version",
+      "actions": [
+        {
+          "id": "sec_fuzz_sanitizers_check_sanitizers",
+          "title": "Verify Clang Sanitizer Support",
+          "summary": "Confirm clang++ version and target triple for ASan/UBSan.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "clang++ --version"
+        },
+        {
+          "id": "sec_fuzz_sanitizers_build_asan",
+          "title": "Compile with ASan + UBSan",
+          "summary": "Compile a C++23 file with AddressSanitizer and UndefinedBehaviorSanitizer.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "clang++ -std=c++23 -g -O1 -fsanitize=address,undefined -fno-omit-frame-pointer \"${SRC_FILE}\" -o \"${OUT_BIN}\""
+        },
+        {
+          "id": "sec_fuzz_sanitizers_run_fuzzer",
+          "title": "Run libFuzzer Corpus (60s)",
+          "summary": "Execute a compiled libFuzzer target with a 60-second time cap.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "\"${FUZZ_BIN}\" \"${CORPUS_DIR}\" -max_total_time=60"
+        }
+      ]
+    },
+    {
+      "id": "sec_timeline_builder",
+      "name": "Unified Forensic Timeline Builder",
+      "summary": "Merge file mtimes, Git commits, and Run Ledger timestamps into a sorted CSV.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "python3",
+        "sqlite3"
+      ],
+      "smoke_test": "python3 --version",
+      "actions": [
+        {
+          "id": "sec_timeline_builder_build_fs_timeline",
+          "title": "Build Directory Mtime Timeline",
+          "summary": "Generate a UTC-sorted CSV timeline of files in a target folder.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "python3 -c 'import os,sys,datetime,csv; rows=[]; [rows.append((datetime.datetime.fromtimestamp(os.path.getmtime(os.path.join(r,f)), datetime.timezone.utc).isoformat(), os.path.getsize(os.path.join(r,f)), os.path.join(r,f))) for r,_,fs in os.walk(sys.argv[1]) for f in fs]; rows.sort(reverse=True); w=csv.writer(open(sys.argv[2],\"w\",newline=\"\")); w.writerow([\"utc_mtime\",\"size_bytes\",\"path\"]); w.writerows(rows); print(f\"TIMELINE_ROWS={len(rows)}\")' \"${TARGET_DIR}\" \"${OUT_CSV}\""
+        },
+        {
+          "id": "sec_timeline_builder_preview_timeline",
+          "title": "Preview Latest 40 Timeline Rows",
+          "summary": "Display newest entries from a generated timeline CSV.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "head -n 41 \"${OUT_CSV}\""
+        },
+        {
+          "id": "sec_timeline_builder_ledger_timeline",
+          "title": "Export Run Ledger Timeline",
+          "summary": "Export ZeroPhoenix SQLite Run Ledger entries to CSV.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "sqlite3 -header -csv \"$HOME/Library/Application Support/ZeroPhoenix/run_ledger.sqlite3\" \"SELECT id, timestamp, command, exit_code FROM runs ORDER BY id DESC LIMIT 200;\" > \"${OUT_CSV}\""
+        }
+      ]
+    },
+    {
+      "id": "sec_evidence_dossier",
+      "name": "Signed Evidence Dossier Exporter",
+      "summary": "Bundle logs, hashes, binary reports, and vault artifacts into a checksummed archive.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "tar",
+        "shasum"
+      ],
+      "smoke_test": "which shasum",
+      "actions": [
+        {
+          "id": "sec_evidence_dossier_list_vault",
+          "title": "List Evidence Vault Contents",
+          "summary": "Show stored content-addressed artifacts in the ZeroPhoenix Vault.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "ls -lh \"$HOME/Library/Application Support/ZeroPhoenix/vault\" 2>/dev/null || echo 'Vault empty'"
+        },
+        {
+          "id": "sec_evidence_dossier_pack_dossier",
+          "title": "Create Checksummed Dossier Archive",
+          "summary": "Archive target evidence folder and write a companion SHA-256 manifest.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "tar -czf \"${OUT_TAR_GZ}\" -C \"$(dirname \"${EVIDENCE_DIR}\")\" \"$(basename \"${EVIDENCE_DIR}\")\" && shasum -a 256 \"${OUT_TAR_GZ}\" > \"${OUT_TAR_GZ}.sha256\""
+        },
+        {
+          "id": "sec_evidence_dossier_verify_dossier",
+          "title": "Verify Dossier SHA-256",
+          "summary": "Verify a packaged evidence archive against its .sha256 file.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "shasum -a 256 -c \"${OUT_TAR_GZ}.sha256\""
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,937 @@
+{
+  "schema_version": "3.0",
+  "pack_id": "android_silicon",
+  "title": "Android & Silicon Rescue",
+  "domain": "android",
+  "icon": "cpu",
+  "wave": 1,
+  "subsystems": [
+    {
+      "id": "and_adb_core",
+      "name": "ADB Devices & Shell Control",
+      "summary": "Enumerate ADB devices, query props, and execute shell/reboot commands.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_adb_core_devices",
+          "title": "List ADB Devices (-l)",
+          "summary": "Show connected Android serials, models, and transport IDs.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb devices -l"
+        },
+        {
+          "id": "and_adb_core_getprop",
+          "title": "Dump Device Properties",
+          "summary": "Read full Android system getprop table.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell getprop"
+        },
+        {
+          "id": "and_adb_core_reboot_bootloader",
+          "title": "Reboot to Bootloader",
+          "summary": "Reboot connected Android device into Fastboot/Bootloader mode.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb reboot bootloader"
+        }
+      ]
+    },
+    {
+      "id": "and_fastboot_bootloader",
+      "name": "Fastboot & Bootloader Ops",
+      "summary": "Query fastboot variables, active slots, and flash/boot verified partitions.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "fastboot"
+      ],
+      "smoke_test": "fastboot --version",
+      "actions": [
+        {
+          "id": "and_fastboot_bootloader_devices",
+          "title": "List Fastboot Devices",
+          "summary": "Enumerate Android devices in Fastboot/Fastbootd mode.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "fastboot devices -l"
+        },
+        {
+          "id": "and_fastboot_bootloader_getvar_all",
+          "title": "Read All Bootloader Vars",
+          "summary": "Dump complete fastboot getvar all table.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "fastboot getvar all"
+        },
+        {
+          "id": "and_fastboot_bootloader_set_slot",
+          "title": "Switch Active A/B Slot",
+          "summary": "Set active boot slot (a or b) in Fastboot.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "fastboot --set-active=\"${SLOT}\""
+        }
+      ]
+    },
+    {
+      "id": "and_omnirescue_edl",
+      "name": "OmniRescue Qualcomm EDL (Sahara/Firehose)",
+      "summary": "Detect Qualcomm 9008 EDL targets and inspect/flash via bundled OmniRescueCpp.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "omnirescue"
+      ],
+      "smoke_test": "omnirescue --version",
+      "actions": [
+        {
+          "id": "and_omnirescue_edl_probe_edl",
+          "title": "Probe Qualcomm 9008 EDL",
+          "summary": "Scan USB for Qualcomm HS-USB QDLoader 9008 (05c6:9008).",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue probe --protocol sahara"
+        },
+        {
+          "id": "and_omnirescue_edl_gpt_read",
+          "title": "Read EDL GPT Table",
+          "summary": "Read partition table via Firehose programmer.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue edl gpt --loader \"${LOADER_ELF}\""
+        },
+        {
+          "id": "and_omnirescue_edl_read_part",
+          "title": "Backup Partition over EDL",
+          "summary": "Dump a named partition image over Firehose.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue edl read --loader \"${LOADER_ELF}\" --partition \"${PART_NAME}\" --out \"${OUT_IMG}\""
+        }
+      ]
+    },
+    {
+      "id": "and_omnirescue_brom",
+      "name": "OmniRescue MediaTek BROM / Preloader",
+      "summary": "Probe MediaTek BROM/Preloader devices and inspect silicon/partition info.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "omnirescue"
+      ],
+      "smoke_test": "omnirescue --version",
+      "actions": [
+        {
+          "id": "and_omnirescue_brom_probe_brom",
+          "title": "Probe MediaTek BROM",
+          "summary": "Scan USB for MediaTek BROM/Preloader (0e8d:0003/2000).",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue probe --protocol mtk-brom"
+        },
+        {
+          "id": "and_omnirescue_brom_brom_info",
+          "title": "Read MTK Chipset Info",
+          "summary": "Identify MediaTek SoC hardware code and security config.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue mtk info"
+        },
+        {
+          "id": "and_omnirescue_brom_brom_dump",
+          "title": "Dump MTK Partition",
+          "summary": "Read a target partition via MediaTek BROM/DA.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue mtk read --partition \"${PART_NAME}\" --out \"${OUT_IMG}\""
+        }
+      ]
+    },
+    {
+      "id": "and_omnirescue_odin",
+      "name": "OmniRescue Samsung Odin / PIT",
+      "summary": "Probe Samsung Download Mode (04e8:685d) and inspect/extract PIT tables.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "omnirescue"
+      ],
+      "smoke_test": "omnirescue --version",
+      "actions": [
+        {
+          "id": "and_omnirescue_odin_probe_odin",
+          "title": "Probe Samsung Download Mode",
+          "summary": "Detect Samsung Odin/Loke USB devices.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue probe --protocol odin"
+        },
+        {
+          "id": "and_omnirescue_odin_dump_pit",
+          "title": "Dump Samsung PIT Table",
+          "summary": "Download and parse the device PIT partition map.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue odin pit --out \"${OUT_PIT}\""
+        },
+        {
+          "id": "and_omnirescue_odin_flash_odin",
+          "title": "Flash Odin Tar Package",
+          "summary": "Flash a verified Odin partition image.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue odin flash --partition \"${PART_NAME}\" --image \"${IMG_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "and_omnirescue_aoa",
+      "name": "OmniRescue Android AOA HID",
+      "summary": "Enumerate USB Accessory targets and run AOA HID rescue sequences.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "omnirescue"
+      ],
+      "smoke_test": "omnirescue --version",
+      "actions": [
+        {
+          "id": "and_omnirescue_aoa_probe_aoa",
+          "title": "Probe AOA Capable Devices",
+          "summary": "Check attached Android USB devices for AOA support.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue probe --protocol aoa"
+        },
+        {
+          "id": "and_omnirescue_aoa_aoa_info",
+          "title": "Inspect AOA Descriptors",
+          "summary": "Read Android Open Accessory protocol version.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue aoa info"
+        },
+        {
+          "id": "and_omnirescue_aoa_aoa_send",
+          "title": "Send AOA HID Key Sequence",
+          "summary": "Inject a configured HID navigation sequence via AOA.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue aoa hid --script \"${HID_SCRIPT}\""
+        }
+      ]
+    },
+    {
+      "id": "and_sparse_simg",
+      "name": "Android Sparse Image (simg) Lab",
+      "summary": "Inspect, unsparse, and resparse Android sparse partition images.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "omnirescue"
+      ],
+      "smoke_test": "omnirescue --version",
+      "actions": [
+        {
+          "id": "and_sparse_simg_inspect_simg",
+          "title": "Inspect Sparse Header",
+          "summary": "Parse Android sparse magic (0xed26ff3a), block size, and chunks.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue image sparse-info \"${IMG_PATH}\""
+        },
+        {
+          "id": "and_sparse_simg_simg2img",
+          "title": "Convert Sparse to Raw",
+          "summary": "Unsparse an Android sparse image into a raw ext4/erofs image.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue image unsparse \"${IMG_PATH}\" \"${OUT_RAW}\""
+        },
+        {
+          "id": "and_sparse_simg_img2simg",
+          "title": "Convert Raw to Sparse",
+          "summary": "Pack a raw partition image into Android sparse format.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue image resparse \"${RAW_IMG}\" \"${OUT_SIMG}\""
+        }
+      ]
+    },
+    {
+      "id": "and_bootimg_ramdisk",
+      "name": "Android BootImg & Ramdisk Lab",
+      "summary": "Inspect v0-v4 Android boot/init_boot headers and unpack/repack ramdisks.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "omnirescue"
+      ],
+      "smoke_test": "omnirescue --version",
+      "actions": [
+        {
+          "id": "and_bootimg_ramdisk_inspect_boot",
+          "title": "Inspect BootImg Header",
+          "summary": "Parse ANDROID! magic, header version, kernel/ramdisk sizes, cmdline.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue image boot-info \"${BOOT_IMG}\""
+        },
+        {
+          "id": "and_bootimg_ramdisk_unpack_boot",
+          "title": "Unpack BootImg & Ramdisk",
+          "summary": "Extract kernel, ramdisk, and DTB into a working folder.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue image boot-unpack \"${BOOT_IMG}\" \"${OUT_DIR}\""
+        },
+        {
+          "id": "and_bootimg_ramdisk_repack_boot",
+          "title": "Repack Modified BootImg",
+          "summary": "Rebuild boot.img from unpacked kernel and ramdisk.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue image boot-repack \"${WORK_DIR}\" \"${OUT_BOOT_IMG}\""
+        }
+      ]
+    },
+    {
+      "id": "and_avb0_vbmeta",
+      "name": "AVB0 Verified Boot & vbmeta",
+      "summary": "Inspect AVB0 footers, hash descriptors, and vbmeta verification flags.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "omnirescue"
+      ],
+      "smoke_test": "omnirescue --version",
+      "actions": [
+        {
+          "id": "and_avb0_vbmeta_avb_info",
+          "title": "Inspect AVB0 / vbmeta",
+          "summary": "Parse AVB0 header, algorithm, rollback index, and descriptors.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue image avb-info \"${VBMETA_IMG}\""
+        },
+        {
+          "id": "and_avb0_vbmeta_verify_vbmeta",
+          "title": "Verify vbmeta Chain",
+          "summary": "Check hash/hashtree integrity across vbmeta descriptors.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue image avb-verify \"${VBMETA_IMG}\""
+        },
+        {
+          "id": "and_avb0_vbmeta_patch_flags",
+          "title": "Build Dev vbmeta Flags",
+          "summary": "Generate a local dev vbmeta image with custom flags.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue image avb-patch \"${VBMETA_IMG}\" --out \"${OUT_VBMETA}\""
+        }
+      ]
+    },
+    {
+      "id": "and_ota_crau",
+      "name": "Android OTA Payload (CrAU) Extractor",
+      "summary": "Inspect payload.bin (CrAU) manifests and extract individual partition images.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "omnirescue"
+      ],
+      "smoke_test": "omnirescue --version",
+      "actions": [
+        {
+          "id": "and_ota_crau_list_ota",
+          "title": "List CrAU OTA Partitions",
+          "summary": "List all partition names and sizes inside payload.bin.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "omnirescue image ota-list \"${PAYLOAD_BIN}\""
+        },
+        {
+          "id": "and_ota_crau_extract_one",
+          "title": "Extract Single OTA Partition",
+          "summary": "Extract boot, init_boot, or vendor_boot from payload.bin.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue image ota-extract \"${PAYLOAD_BIN}\" --partition \"${PART_NAME}\" --out \"${OUT_DIR}\""
+        },
+        {
+          "id": "and_ota_crau_extract_all",
+          "title": "Extract All OTA Partitions",
+          "summary": "Unpack all partitions from an Android OTA payload.bin.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "omnirescue image ota-extract \"${PAYLOAD_BIN}\" --all --out \"${OUT_DIR}\""
+        }
+      ]
+    },
+    {
+      "id": "and_gpt_super",
+      "name": "GPT & Dynamic super Partitions",
+      "summary": "Inspect dynamic partition layouts, A/B slot status, and /dev/block/by-name.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_gpt_super_by_name",
+          "title": "List Block Partitions",
+          "summary": "List /dev/block/by-name partition links on device.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell ls -la /dev/block/by-name"
+        },
+        {
+          "id": "and_gpt_super_slot_status",
+          "title": "Read A/B Slot Suffix",
+          "summary": "Check current ro.boot.slot_suffix and dynamic partition flags.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell getprop | grep -E 'slot_suffix|dynamic_partitions|ab_update'"
+        },
+        {
+          "id": "and_gpt_super_dmctl_list",
+          "title": "List Device-Mapper Targets",
+          "summary": "Inspect active dm-linear/dm-verity super partition mappings.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell dmctl list devices -v"
+        }
+      ]
+    },
+    {
+      "id": "and_selinux_audit",
+      "name": "Android SELinux & Policy Auditor",
+      "summary": "Check SELinux enforcing state, process contexts, and avc: denied logs.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_selinux_audit_getenforce",
+          "title": "Check SELinux Mode",
+          "summary": "Read current getenforce status and policy version.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell getenforce && adb shell ls -la /sys/fs/selinux/policy"
+        },
+        {
+          "id": "and_selinux_audit_avc_denials",
+          "title": "Scan AVC Denials",
+          "summary": "Extract recent avc: denied audit entries from logcat/dmesg.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb logcat -d | grep -i 'avc: denied' | tail -n 80"
+        },
+        {
+          "id": "and_selinux_audit_pull_sepolicy",
+          "title": "Pull Compiled sepolicy",
+          "summary": "Pull /sys/fs/selinux/policy locally for offline analysis.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb pull /sys/fs/selinux/policy \"${OUT_POLICY}\""
+        }
+      ]
+    },
+    {
+      "id": "and_apex_mainline",
+      "name": "APEX & Project Mainline Modules",
+      "summary": "Inspect installed .apex packages, active mounts, and Mainline versions.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_apex_mainline_list_apex",
+          "title": "List Installed APEX Modules",
+          "summary": "List all active APEX packages and version codes.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell pm list packages --apex-only --show-versioncode"
+        },
+        {
+          "id": "and_apex_mainline_apex_mounts",
+          "title": "Inspect /apex Mounts",
+          "summary": "Show mounted APEX loop devices and paths.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell mount | grep '/apex/'"
+        },
+        {
+          "id": "and_apex_mainline_stage_apex",
+          "title": "Install/Stage APEX Update",
+          "summary": "Stage a signed .apex package for next reboot.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb install --apex \"${APEX_PATH}\""
+        }
+      ]
+    },
+    {
+      "id": "and_apk_signing",
+      "name": "APK Signing & Manifest Lab",
+      "summary": "Verify v1-v4 APK signatures, decompile manifests, and resign debug builds.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "apktool",
+        "java"
+      ],
+      "smoke_test": "apktool --version",
+      "actions": [
+        {
+          "id": "and_apk_signing_verify_apk",
+          "title": "Verify APK Signature Chain",
+          "summary": "Inspect APK v1/v2/v3/v4 signing certificates with apksigner.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "apksigner verify --verbose --print-certs \"${APK_PATH}\""
+        },
+        {
+          "id": "and_apk_signing_decode_apk",
+          "title": "Decode APK Resources & Manifest",
+          "summary": "Unpack AndroidManifest.xml and smali/resources via apktool.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "apktool d -f \"${APK_PATH}\" -o \"${OUT_DIR}\""
+        },
+        {
+          "id": "and_apk_signing_build_apk",
+          "title": "Rebuild Decoded APK",
+          "summary": "Compile modified apktool project back into an APK.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "apktool b \"${WORK_DIR}\" -o \"${OUT_APK}\""
+        }
+      ]
+    },
+    {
+      "id": "and_packages_appops",
+      "name": "Packages, Permissions & AppOps",
+      "summary": "Install/uninstall APKs, grant/revoke runtime permissions, and inspect AppOps.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_packages_appops_list_3p",
+          "title": "List Third-Party Packages",
+          "summary": "List all user-installed packages and APK paths.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell pm list packages -3 -f"
+        },
+        {
+          "id": "and_packages_appops_install_apk",
+          "title": "Install APK (-r)",
+          "summary": "Install or update an APK on the connected device.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb install -r \"${APK_PATH}\""
+        },
+        {
+          "id": "and_packages_appops_appops_get",
+          "title": "Inspect Package AppOps",
+          "summary": "Show runtime permission and AppOps grants for a package.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell appops get \"${PKG_NAME}\""
+        }
+      ]
+    },
+    {
+      "id": "and_binder_dumpsys",
+      "name": "Binder, Services & Exported Surface",
+      "summary": "Enumerate Binder services, inspect exported components, and resolve intents.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_binder_dumpsys_service_list",
+          "title": "List Active Binder Services",
+          "summary": "Dump all registered Android Binder system services.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell service list"
+        },
+        {
+          "id": "and_binder_dumpsys_dumpsys_pkg",
+          "title": "Inspect Package Components",
+          "summary": "Dump activities, services, receivers, and providers for a package.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell dumpsys package \"${PKG_NAME}\""
+        },
+        {
+          "id": "and_binder_dumpsys_start_intent",
+          "title": "Send Explicit Activity Intent",
+          "summary": "Launch a specific component via am start.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb shell am start -n \"${COMPONENT_NAME}\""
+        }
+      ]
+    },
+    {
+      "id": "and_logcat_bugreport",
+      "name": "Logcat & Bugreportz Capture",
+      "summary": "Stream filtered logcat buffers and capture full zip bugreports.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_logcat_bugreport_logcat_errors",
+          "title": "Dump Recent Errors & Crashes",
+          "summary": "Read recent E/F priority entries from main and crash buffers.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb logcat -b main,crash -d '*:E' | tail -n 120"
+        },
+        {
+          "id": "and_logcat_bugreport_clear_logcat",
+          "title": "Clear Logcat Buffers",
+          "summary": "Flush all ring buffers before starting a clean capture.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb logcat -b all -c"
+        },
+        {
+          "id": "and_logcat_bugreport_capture_bugreport",
+          "title": "Capture Full Bugreport ZIP",
+          "summary": "Generate and pull a complete bugreportz archive.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb bugreport \"${OUT_ZIP}\""
+        }
+      ]
+    },
+    {
+      "id": "and_perfetto_trace",
+      "name": "Perfetto & Systrace Profiling",
+      "summary": "Capture Perfetto CPU/scheduler/binder traces for performance triage.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_perfetto_trace_list_atrace",
+          "title": "List Atrace Categories",
+          "summary": "Show supported kernel/userspace trace categories on device.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell atrace --list_categories"
+        },
+        {
+          "id": "and_perfetto_trace_capture_trace",
+          "title": "Capture 10s Perfetto Trace",
+          "summary": "Record a 10-second sched/gfx/binder Perfetto trace and pull it.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb shell perfetto -o /data/misc/perfetto-traces/zpx.perfetto-trace -t 10s sched freq idle am wm gfx view binder_driver && adb pull /data/misc/perfetto-traces/zpx.perfetto-trace \"${OUT_TRACE}\""
+        },
+        {
+          "id": "and_perfetto_trace_cleanup_trace",
+          "title": "Remove On-Device Trace",
+          "summary": "Delete temporary trace file from /data/misc/perfetto-traces/.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb shell rm -f /data/misc/perfetto-traces/zpx.perfetto-trace"
+        }
+      ]
+    },
+    {
+      "id": "and_battery_wakelocks",
+      "name": "Battery Historian & Wakelocks",
+      "summary": "Inspect batterystats, active wakelocks, and jobscheduler queues.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_battery_wakelocks_battery_now",
+          "title": "Read Live Battery State",
+          "summary": "Show charge level, voltage, temperature, and health.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell dumpsys battery"
+        },
+        {
+          "id": "and_battery_wakelocks_wakelocks",
+          "title": "Inspect Active Wakelocks",
+          "summary": "List partial/full wakelocks and power manager state.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell dumpsys power | grep -A 35 'Wake Locks:'"
+        },
+        {
+          "id": "and_battery_wakelocks_reset_stats",
+          "title": "Reset Battery Stats",
+          "summary": "Reset batterystats counters before a fresh drain test.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb shell dumpsys batterystats --reset"
+        }
+      ]
+    },
+    {
+      "id": "and_scrcpy_display",
+      "name": "Display, Input & scrcpy Bridge",
+      "summary": "Mirror screen via scrcpy, adjust DPI/resolution, and capture screenshots.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb",
+        "scrcpy"
+      ],
+      "smoke_test": "scrcpy --version",
+      "actions": [
+        {
+          "id": "and_scrcpy_display_wm_info",
+          "title": "Read Display Size & Density",
+          "summary": "Query physical and override resolution/DPI.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell wm size && adb shell wm density"
+        },
+        {
+          "id": "and_scrcpy_display_launch_scrcpy",
+          "title": "Launch scrcpy Mirror",
+          "summary": "Start low-latency USB screen mirroring with scrcpy.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "scrcpy --stay-awake --turn-screen-off"
+        },
+        {
+          "id": "and_scrcpy_display_screencap",
+          "title": "Capture PNG Screenshot",
+          "summary": "Capture device framebuffer directly to local PNG.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb exec-out screencap -p > \"${OUT_PNG}\""
+        }
+      ]
+    },
+    {
+      "id": "and_work_profile_dpm",
+      "name": "Work Profile & Device Policy (dpm)",
+      "summary": "Inspect Android users, managed profiles, and Device/Profile Owners.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_work_profile_dpm_list_users",
+          "title": "List Android Users & Profiles",
+          "summary": "Show primary user, work profiles, and clone profiles.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell pm list users"
+        },
+        {
+          "id": "and_work_profile_dpm_dumpsys_dpm",
+          "title": "Inspect Device Policy State",
+          "summary": "Dump active Device/Profile Owner policies and restrictions.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell dumpsys device_policy | head -n 120"
+        },
+        {
+          "id": "and_work_profile_dpm_create_user",
+          "title": "Create Test Secondary User",
+          "summary": "Create a new secondary user for multi-user QA.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb shell pm create-user \"${USER_NAME}\""
+        }
+      ]
+    },
+    {
+      "id": "and_art_dex_compile",
+      "name": "ART, DEX & Compile Profiles",
+      "summary": "Inspect dexopt status, trigger AOT compilation, and profile DEX artifacts.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_art_dex_compile_dexopt_info",
+          "title": "Inspect Package Dexopt State",
+          "summary": "Check current ART compilation filter (speed/speed-profile/verify).",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell dumpsys package dexopt | grep -A 5 \"${PKG_NAME}\""
+        },
+        {
+          "id": "and_art_dex_compile_compile_speed",
+          "title": "Force ART speed-profile Compile",
+          "summary": "Compile a package using speed-profile for benchmarking.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb shell cmd package compile -m speed-profile -f \"${PKG_NAME}\""
+        },
+        {
+          "id": "and_art_dex_compile_reset_compile",
+          "title": "Reset Package ART Profile",
+          "summary": "Clear compiled oat/art profile for a package.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb shell cmd package compile --reset \"${PKG_NAME}\""
+        }
+      ]
+    },
+    {
+      "id": "and_modem_ril",
+      "name": "Modem, RIL & Baseband Diagnostics",
+      "summary": "Read baseband/radio properties, telephony state, and radio logcat buffer.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_modem_ril_baseband_props",
+          "title": "Read Baseband & RIL Props",
+          "summary": "Display gsm.version.baseband, operator, and SIM state.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell getprop | grep -E 'baseband|ril|gsm|telephony'"
+        },
+        {
+          "id": "and_modem_ril_radio_logs",
+          "title": "Dump Radio Logcat Buffer",
+          "summary": "Read recent entries from the Android radio log buffer.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb logcat -b radio -d | tail -n 100"
+        },
+        {
+          "id": "and_modem_ril_telephony_dump",
+          "title": "Dump Telephony Registry",
+          "summary": "Inspect signal strength, data connection, and carrier state.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell dumpsys telephony.registry | head -n 100"
+        }
+      ]
+    },
+    {
+      "id": "and_magisk_kernelsu",
+      "name": "Magisk / KernelSU & Overlay Lab",
+      "summary": "Inspect root manager status, installed modules, and overlayfs mounts.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_magisk_kernelsu_check_root_mgr",
+          "title": "Check Root Manager & Modules",
+          "summary": "Inspect /data/adb/modules if accessible on rooted test devices.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell su -c 'ls -la /data/adb/modules'"
+        },
+        {
+          "id": "and_magisk_kernelsu_overlay_mounts",
+          "title": "Inspect OverlayFS Mounts",
+          "summary": "List active overlay mounts across /system and /vendor.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell mount | grep overlay"
+        },
+        {
+          "id": "and_magisk_kernelsu_toggle_module",
+          "title": "Disable Root Module",
+          "summary": "Create a disable flag inside a target /data/adb/modules/<id> folder.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb shell su -c 'touch /data/adb/modules/\"${MODULE_ID}\"/disable'"
+        }
+      ]
+    },
+    {
+      "id": "and_pull_backup",
+      "name": "ADB Pull, Sync & File Transfer",
+      "summary": "Pull app data/media, push local binaries, and inspect storage usage.",
+      "privilege": "user",
+      "tcc": "none",
+      "dependencies": [
+        "adb"
+      ],
+      "smoke_test": "adb version",
+      "actions": [
+        {
+          "id": "and_pull_backup_df_storage",
+          "title": "Check Device Storage",
+          "summary": "Display partition free space with df -h.",
+          "mode": "read",
+          "privilege": "user",
+          "command": "adb shell df -h"
+        },
+        {
+          "id": "and_pull_backup_pull_path",
+          "title": "Pull File/Folder from Device",
+          "summary": "Copy a file or directory from Android to local disk.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb pull \"${REMOTE_PATH}\" \"${LOCAL_PATH}\""
+        },
+        {
+          "id": "and_pull_backup_push_path",
+          "title": "Push File/Folder to Device",
+          "summary": "Upload a local file or directory to Android.",
+          "mode": "write",
+          "privilege": "user",
+          "command": "adb push \"${LOCAL_PATH}\" \"${REMOTE_PATH}\""
+        }
+      ]
+    }
+  ]
+}

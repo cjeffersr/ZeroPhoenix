@@ -8,15 +8,38 @@ import SwiftUI
 
 enum ZpxWorkspacePlane: String, CaseIterable, Identifiable, Sendable {
     case all = "All"
-    case mobile = "Mobile"
-    case software = "Software"
+    case ios = "iOS"
+    case android = "Android"
+    case macos = "macOS"
+    case security = "Security"
+    case dev = "Dev"
+
     var id: String { rawValue }
+
+    var sectionTitle: String {
+        switch self {
+        case .all: return "All Subsystems"
+        case .ios: return "iOS & Apple Devices"
+        case .android: return "Android & Silicon"
+        case .macos: return "macOS & Darwin"
+        case .security: return "Security & Network"
+        case .dev: return "Engineering & AI"
+        }
+    }
+
     var icon: String {
         switch self {
-        case .all: return "square.grid.2x2.fill"
-        case .mobile: return "iphone.gen3"
-        case .software: return "terminal.fill"
+        case .all: return "square.grid.2x2"
+        case .ios: return "iphone"
+        case .android: return "cpu"
+        case .macos: return "desktopcomputer"
+        case .security: return "shield.lefthalf.filled"
+        case .dev: return "hammer"
         }
+    }
+
+    static var domainGroups: [ZpxWorkspacePlane] {
+        [.ios, .android, .macos, .security, .dev]
     }
 }
 
@@ -58,10 +81,16 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
 
     var plane: ZpxWorkspacePlane {
         switch self {
-        case .ios, .iosDeep, .factory, .androidDeep, .omni, .usb, .forensics, .dfuBootrom:
-            return .mobile
-        default:
-            return .software
+        case .ios, .iosDeep, .factory, .dfuBootrom:
+            return .ios
+        case .androidDeep, .omni, .usb, .forensics:
+            return .android
+        case .macos, .kernelSysctl, .launchdServices, .sysPrefs, .gpuMetal, .storage, .perf, .vroot, .system:
+            return .macos
+        case .security, .permissions, .cryptoPKI, .network, .disasm:
+            return .security
+        case .xcodeSwift, .devBin, .gitGithub, .brewPackages, .pythonNode, .cpg, .cdt, .mediaAudio, .ai, .localAI:
+            return .dev
         }
     }
 
@@ -4731,7 +4760,7 @@ final class ZeroPhoenixRunner: ObservableObject {
                     durationMs: totalMs
                 ), at: 0)
                 if self.commandHistory.count > 200 { self.commandHistory.removeLast() }
-                let comboPlane = (ZpxCategory(rawValue: combo.category)?.plane ?? .software).rawValue.lowercased()
+                let comboPlane = (ZpxCategory(rawValue: combo.category)?.plane ?? .dev).rawValue.lowercased()
                 self.recordLedgerRun(
                     plane: comboPlane,
                     actionId: "combo:\(combo.id)",
@@ -5350,6 +5379,27 @@ final class ZeroPhoenixRunner: ObservableObject {
     func openInteractiveReplInITerm2() {
         let cmd = "cd \(shellQuote(workspaceDir)) && \(shellQuote(binaryPath)) --unrestricted --state \(shellQuote(statePath))"
         runInITerm2(commandOverride: cmd)
+    }
+
+    private let privilegeController = ZpxPrivilegeController()
+
+    func runCurrentActionElevated() {
+        let cmd = instantCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? selectedTool.defaultArg1
+            : instantCommand
+        let trimmed = cmd.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        isRunning = true
+        outputText = "[ELEVATED ADMIN] Requesting macOS administrator privileges for:\n$ \(trimmed)\n\n"
+        Task { @MainActor in
+            let res = await self.privilegeController.runElevatedCommand(trimmed)
+            var out = self.outputText
+            if !res.stdout.isEmpty { out += res.stdout }
+            if !res.stderr.isEmpty { out += "\n[stderr]\n" + res.stderr }
+            out += "\n\n[Exit code: \(res.exitCode)]"
+            self.outputText = out
+            self.isRunning = false
+        }
     }
 
     func runInstantCommand(_ custom: String? = nil) {
@@ -6527,138 +6577,124 @@ struct ContentView: View {
     }
 
     @ViewBuilder
-    private func softwareCategorySubmenu(_ cat: ZpxCategory) -> some View {
-        let items = runner.allTools.filter { $0.category == cat }
-        Menu("\(cat.rawValue) (\(items.count))") {
-            ForEach(items.prefix(200)) { tool in
-                Button("\(tool.title)  →  \(tool.expectedOutcome)") {
-                    runner.setWorkspacePlane(.software)
-                    runner.selectTool(tool)
-                }
+    private func sidebarCategoryButton(_ category: ZpxCategory, theme t: ZpxTheme) -> some View {
+        let isSelected = runner.selectedCategory == category && runner.searchQuery.isEmpty
+        let count = runner.allTools.filter { $0.category == category }.count
+        Button {
+            runner.searchQuery = ""
+            runner.selectCategory(category)
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: category.icon)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(isSelected ? t.accent : t.textSecondary)
+                    .frame(width: 16)
+                Text(category.rawValue)
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? t.textPrimary : t.textSecondary)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(count)")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(isSelected ? t.accent : t.textSecondary.opacity(0.75))
             }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(isSelected ? t.accent.opacity(0.14) : Color.clear)
+            )
         }
+        .buttonStyle(.plain)
+        .help(category.summary)
     }
 
     @ViewBuilder
-    private func mobileToolbarMenu(theme t: ZpxTheme) -> some View {
-        let mobileCount = runner.allTools.filter { $0.category.plane == .mobile }.count
+    private func workbenchMenu(theme t: ZpxTheme) -> some View {
         Menu {
-            Menu("USB Targets (\(runner.connectedDevices.count))") {
-                if runner.connectedDevices.isEmpty {
-                    Text("No USB devices detected")
-                } else {
-                    ForEach(runner.connectedDevices) { chip in
-                        Button {
-                            runner.selectDeviceChip(chip)
-                        } label: {
-                            Label(
-                                "\(chip.platform): \(chip.name) [\(chip.shortId)]",
-                                systemImage: runner.activeTargetDeviceId == chip.id ? "checkmark.circle.fill" : chip.icon
-                            )
-                        }
-                    }
+            Section("Workbenches") {
+                Button("Binary & Firmware Workbench  ⌘⇧W") { runner.showWorkbenchSheet = true }
+                Button("Typed Plugins SDK  ⌘⇧P") {
+                    runner.reloadPlugins()
+                    runner.showPluginsSheet = true
                 }
-                Divider()
-                Button("Rescan USB Devices") { runner.refreshConnectedDevices() }
-                if !runner.activeTargetDeviceId.isEmpty {
-                    Button("Clear Active Target") { runner.clearDeviceTarget() }
+                Button("DAG Workflows & Fan-Out  ⌘⇧D") { runner.showDAGSheet = true }
+                Button("Combo Pipelines (\(runner.allCombos.count))  ⌘⇧K") { runner.showCombosSheet = true }
+                Button("Run Ledger & History  ⌘⇧H") {
+                    runner.reloadLedger()
+                    runner.showLedgerSheet = true
                 }
-            }
-            Menu("Mobile Combos") {
-                ForEach(runner.allCombos.filter { ZpxCategory(rawValue: $0.category)?.plane == .mobile }) { combo in
-                    Button("\(combo.title) (\(combo.steps.count) steps)") {
-                        runner.setWorkspacePlane(.mobile)
-                        runner.runCombo(combo)
-                    }
-                }
+                Button("Host Binaries Explorer (\(runner.hostBinaries.count))  ⌘⇧B") { runner.showHostToolsSheet = true }
             }
             Divider()
-            ForEach(ZpxCategory.allCases.filter { $0.plane == .mobile }) { cat in
-                let items = runner.allTools.filter { $0.category == cat }
-                Menu("\(cat.rawValue) (\(items.count))") {
-                    ForEach(items.prefix(200)) { tool in
-                        Button("\(tool.title)  →  \(tool.expectedOutcome)") {
-                            runner.setWorkspacePlane(.mobile)
-                            runner.selectTool(tool)
-                        }
+            Section("Tools & Output") {
+                Button("Ask AI About Output") { runner.askAiAboutCurrentOutput() }
+                    .disabled(runner.isRunning)
+                Button(runner.hasITerm2 ? "Open in iTerm2" : "Open in Terminal") { runner.runInITerm2() }
+                Button("Run Elevated (Admin)  ⌘⇧E") { runner.runCurrentActionElevated() }
+                    .disabled(runner.isRunning)
+                Button("Open Evidence Vault in Finder") { runner.revealVaultInFinder() }
+            }
+            Divider()
+            Menu("Theme: \(runner.themeId.rawValue)") {
+                ForEach(ZpxThemeId.allCases) { tid in
+                    Button {
+                        runner.themeId = tid
+                    } label: {
+                        Label(tid.rawValue, systemImage: runner.themeId == tid ? "checkmark" : "paintpalette")
                     }
                 }
             }
+            Button("Settings & Paths…  ⌘,") { runner.showSettingsSheet = true }
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "iphone.gen3")
-                    .foregroundStyle(t.accent)
-                Text("Mobile (\(mobileCount))")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(t.textPrimary)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(runner.activePlane == .mobile ? t.accent.opacity(0.18) : t.bgElevated)
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(runner.activePlane == .mobile ? t.accent : t.border, lineWidth: 1))
-            .cornerRadius(7)
+            Label("Workbench", systemImage: "square.grid.2x2")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(t.textPrimary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(t.bgElevated)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(t.border, lineWidth: 1))
+                .cornerRadius(6)
         }
         .menuStyle(.borderlessButton)
     }
 
     @ViewBuilder
-    private func softwareToolbarMenu(theme t: ZpxTheme) -> some View {
-        let softwareCount = runner.allTools.filter { $0.category.plane == .software }.count
+    private func usbTargetMenu(theme t: ZpxTheme) -> some View {
         Menu {
-            Menu("Software Combos") {
-                ForEach(runner.allCombos.filter { (ZpxCategory(rawValue: $0.category)?.plane ?? .software) == .software }) { combo in
-                    Button("\(combo.title) (\(combo.steps.count) steps)") {
-                        runner.setWorkspacePlane(.software)
-                        runner.runCombo(combo)
+            if runner.connectedDevices.isEmpty {
+                Text("No USB devices detected")
+            } else {
+                ForEach(runner.connectedDevices) { chip in
+                    Button {
+                        runner.selectDeviceChip(chip)
+                    } label: {
+                        Label(
+                            "\(chip.platform): \(chip.name) [\(chip.shortId)]",
+                            systemImage: runner.activeTargetDeviceId == chip.id ? "checkmark.circle.fill" : chip.icon
+                        )
                     }
                 }
             }
             Divider()
-            Menu("Engineering & Builds") {
-                softwareCategorySubmenu(.xcodeSwift)
-                softwareCategorySubmenu(.devBin)
-                softwareCategorySubmenu(.gitGithub)
-                softwareCategorySubmenu(.brewPackages)
-                softwareCategorySubmenu(.pythonNode)
-                softwareCategorySubmenu(.cpg)
-                softwareCategorySubmenu(.disasm)
-                softwareCategorySubmenu(.cdt)
-            }
-            Menu("macOS & Kernel") {
-                softwareCategorySubmenu(.macos)
-                softwareCategorySubmenu(.kernelSysctl)
-                softwareCategorySubmenu(.launchdServices)
-                softwareCategorySubmenu(.sysPrefs)
-                softwareCategorySubmenu(.gpuMetal)
-                softwareCategorySubmenu(.perf)
-                softwareCategorySubmenu(.vroot)
-            }
-            Menu("Security, Network & Storage") {
-                softwareCategorySubmenu(.permissions)
-                softwareCategorySubmenu(.security)
-                softwareCategorySubmenu(.cryptoPKI)
-                softwareCategorySubmenu(.network)
-                softwareCategorySubmenu(.storage)
-                softwareCategorySubmenu(.mediaAudio)
-                softwareCategorySubmenu(.system)
-            }
-            Menu("AI & Local Models") {
-                softwareCategorySubmenu(.ai)
-                softwareCategorySubmenu(.localAI)
+            Button("Rescan USB Devices") { runner.refreshConnectedDevices() }
+            if !runner.activeTargetDeviceId.isEmpty {
+                Button("Clear Active Target") { runner.clearDeviceTarget() }
             }
         } label: {
             HStack(spacing: 5) {
-                Image(systemName: "terminal.fill")
-                    .foregroundStyle(t.accentSecondary)
-                Text("Software (\(softwareCount))")
-                    .font(.system(size: 12, weight: .bold))
+                Circle()
+                    .fill(runner.connectedDevices.isEmpty ? t.textSecondary.opacity(0.4) : t.success)
+                    .frame(width: 7, height: 7)
+                Text(runner.connectedDevices.isEmpty ? "No Device" : "\(runner.connectedDevices.count) Device\(runner.connectedDevices.count == 1 ? "" : "s")")
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(t.textPrimary)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .background(runner.activePlane == .software ? t.accentSecondary.opacity(0.18) : t.bgElevated)
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(runner.activePlane == .software ? t.accentSecondary : t.border, lineWidth: 1))
-            .cornerRadius(7)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(t.bgElevated)
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(t.border, lineWidth: 1))
+            .cornerRadius(6)
         }
         .menuStyle(.borderlessButton)
     }
@@ -6667,265 +6703,189 @@ struct ContentView: View {
         let t = runner.theme
         HStack(spacing: 0) {
             // =================================================================
-            // PANE 1: Branded Subsystem Sidebar
+            // PANE 1: Clean Domain-Grouped Sidebar (iOS | Android | macOS | Security | Dev)
             // =================================================================
             VStack(spacing: 0) {
-                HStack(spacing: 10) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 9)
-                            .fill(LinearGradient(colors: [t.accent, t.accentSecondary], startPoint: .topLeading, endPoint: .bottomTrailing))
-                            .frame(width: 32, height: 32)
-                        Image(systemName: "flame.fill")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.white)
-                    }
+                HStack(spacing: 9) {
+                    Image(systemName: "flame.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(t.accent)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("ZEROPHOENIX")
-                            .font(.system(size: 13, weight: .black, design: .rounded))
-                            .tracking(1.2)
+                        Text("ZeroPhoenix")
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(t.textPrimary)
-                        Text("\(kZpxTools.count) Actions · \(runner.hostBinaries.count) Host Bins")
-                            .font(.system(size: 10, weight: .medium, design: .monospaced))
-                            .foregroundStyle(t.accentSecondary)
+                        Text("\(runner.activePlane.sectionTitle)")
+                            .font(.system(size: 10))
+                            .foregroundStyle(t.textSecondary)
                     }
                     Spacer()
                 }
                 .padding(.horizontal, 12)
-                .padding(.vertical, 12)
-                .background(t.bgElevated.opacity(0.6))
+                .padding(.vertical, 10)
 
-                Rectangle().fill(t.border).frame(height: 1)
+                Rectangle().fill(t.border.opacity(0.7)).frame(height: 1)
 
-                // v3.0 Workspace Plane Switcher (All | Mobile | Software)
-                HStack(spacing: 4) {
+                // Clean 2x3 Domain Filter Grid (Dedicated iOS & Android Groups)
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 4) {
                     ForEach(ZpxWorkspacePlane.allCases) { plane in
                         let isActive = runner.activePlane == plane
                         Button {
                             runner.setWorkspacePlane(plane)
                         } label: {
-                            HStack(spacing: 4) {
+                            HStack(spacing: 3) {
                                 Image(systemName: plane.icon)
-                                    .font(.system(size: 10, weight: .bold))
+                                    .font(.system(size: 9, weight: .semibold))
                                 Text(plane.rawValue)
-                                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                    .font(.system(size: 10, weight: isActive ? .semibold : .medium))
+                                    .lineLimit(1)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 5)
-                            .background(isActive ? t.accent : t.bgSurface)
-                            .foregroundStyle(isActive ? Color.black : t.textSecondary)
-                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(isActive ? t.accent : t.border, lineWidth: 1))
+                            .background(isActive ? t.accent.opacity(0.18) : t.bgSurface.opacity(0.6))
+                            .foregroundStyle(isActive ? t.accent : t.textSecondary)
+                            .overlay(RoundedRectangle(cornerRadius: 6).stroke(isActive ? t.accent.opacity(0.6) : t.border.opacity(0.5), lineWidth: 1))
                             .cornerRadius(6)
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 7)
-                .background(t.bgElevated.opacity(0.35))
+                .padding(8)
 
-                Rectangle().fill(t.border).frame(height: 1)
+                Rectangle().fill(t.border.opacity(0.7)).frame(height: 1)
 
                 ScrollView {
-                    LazyVStack(spacing: 3) {
-                        ForEach(ZpxCategory.allCases.filter { $0.matches(runner.activePlane) }) { category in
-                            let isSelected = runner.selectedCategory == category && runner.searchQuery.isEmpty
-                            let count = runner.allTools.filter { $0.category == category }.count
-                            Button {
-                                runner.searchQuery = ""
-                                runner.selectCategory(category)
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Image(systemName: category.icon)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(isSelected ? t.accent : t.textSecondary)
-                                        .frame(width: 18)
-                                    Text(category.rawValue)
-                                        .font(.system(size: 12, weight: isSelected ? .bold : .medium))
-                                        .foregroundStyle(isSelected ? t.textPrimary : t.textSecondary)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Text("\(count)")
-                                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                                        .padding(.horizontal, 6)
-                                        .padding(.vertical, 2)
-                                        .background(isSelected ? t.accent.opacity(0.22) : t.bgElevated.opacity(0.7))
-                                        .foregroundStyle(isSelected ? t.accent : t.textSecondary)
-                                        .clipShape(Capsule())
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        if runner.activePlane == .all {
+                            ForEach(ZpxWorkspacePlane.domainGroups) { group in
+                                let cats = ZpxCategory.allCases.filter { $0.plane == group }
+                                Text(group.sectionTitle.uppercased())
+                                    .font(.system(size: 9, weight: .bold))
+                                    .tracking(0.8)
+                                    .foregroundStyle(t.textSecondary.opacity(0.75))
+                                    .padding(.horizontal, 10)
+                                    .padding(.top, 10)
+                                    .padding(.bottom, 3)
+                                ForEach(cats) { category in
+                                    sidebarCategoryButton(category, theme: t)
                                 }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 7)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(isSelected ? t.bgElevated : Color.clear)
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .stroke(isSelected ? t.accent.opacity(0.65) : Color.clear, lineWidth: 1)
-                                        )
-                                )
                             }
-                            .buttonStyle(.plain)
-                            .help(category.summary)
+                        } else {
+                            ForEach(ZpxCategory.allCases.filter { $0.plane == runner.activePlane }) { category in
+                                sidebarCategoryButton(category, theme: t)
+                            }
                         }
                     }
-                    .padding(8)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 10)
                 }
 
-                Rectangle().fill(t.border).frame(height: 1)
+                Rectangle().fill(t.border.opacity(0.7)).frame(height: 1)
 
-                VStack(spacing: 6) {
-                    Button {
-                        runner.showCombosSheet = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "bolt.circle.fill")
-                                .foregroundStyle(t.accent)
-                            Text("Combo Pipelines (\(runner.allCombos.count))")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(t.textPrimary)
-                            Spacer()
-                            Image(systemName: "play.fill")
-                                .font(.caption2)
-                                .foregroundStyle(t.accent)
-                        }
-                        .padding(9)
-                        .background(t.accent.opacity(0.14))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.accent.opacity(0.55), lineWidth: 1))
-                        .cornerRadius(8)
-                    }
-                    .buttonStyle(.plain)
-
+                // Single Calm Footer Row
+                HStack(spacing: 6) {
                     Button {
                         runner.favoritesOnly.toggle()
                     } label: {
-                        HStack {
+                        HStack(spacing: 4) {
                             Image(systemName: runner.favoritesOnly ? "star.fill" : "star")
-                                .foregroundStyle(t.warning)
-                            Text(runner.favoritesOnly ? "Showing Favorites (\(runner.favoriteToolIds.count))" : "Pinned Favorites (\(runner.favoriteToolIds.count))")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 11))
+                                .foregroundStyle(runner.favoritesOnly ? t.warning : t.textSecondary)
+                            Text("Pinned (\(runner.favoriteToolIds.count))")
+                                .font(.system(size: 11, weight: .medium))
                                 .foregroundStyle(t.textPrimary)
-                            Spacer()
                         }
-                        .padding(8)
-                        .background(runner.favoritesOnly ? t.warning.opacity(0.18) : t.bgElevated)
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(runner.favoritesOnly ? t.warning.opacity(0.6) : t.border, lineWidth: 1))
-                        .cornerRadius(8)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(runner.favoritesOnly ? t.warning.opacity(0.14) : Color.clear)
+                        .cornerRadius(6)
                     }
                     .buttonStyle(.plain)
+
+                    Spacer()
+
+                    Button {
+                        runner.showSettingsSheet = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 12))
+                            .foregroundStyle(t.textSecondary)
+                            .padding(5)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Settings & Paths (⌘,)")
                 }
                 .padding(.horizontal, 8)
-                .padding(.top, 8)
-
-                Button {
-                    runner.showHostToolsSheet = true
-                } label: {
-                    HStack {
-                        Image(systemName: "square.grid.3x3.fill")
-                            .foregroundStyle(t.accentSecondary)
-                        Text("All \(runner.hostBinaries.count) Host Binaries…")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(t.textPrimary)
-                        Spacer()
-                        Image(systemName: "arrow.up.right")
-                            .font(.caption2)
-                            .foregroundStyle(t.textSecondary)
-                    }
-                    .padding(10)
-                    .background(t.bgElevated)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.accentSecondary.opacity(0.45), lineWidth: 1))
-                    .cornerRadius(8)
-                }
-                .buttonStyle(.plain)
-                .padding(8)
+                .padding(.vertical, 7)
             }
-            .frame(width: 245)
+            .frame(width: 240)
             .background(t.bgSidebar)
 
-            Rectangle().fill(t.border).frame(width: 1)
+            Rectangle().fill(t.border.opacity(0.7)).frame(width: 1)
 
             // =================================================================
-            // PANE 2: Action List & Global Search
+            // PANE 2: Calm Scannable Action List
             // =================================================================
             VStack(spacing: 0) {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(t.accent)
-                            .font(.caption)
-                        TextField("Search \(runner.allTools.count) actions or commands…", text: $runner.searchQuery)
-                            .textFieldStyle(.plain)
-                            .font(.system(size: 12))
-                            .foregroundStyle(t.textPrimary)
-                        if !runner.searchQuery.isEmpty {
-                            Button { runner.searchQuery = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(t.textSecondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(8)
-                    .background(t.bgElevated)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
-                    .cornerRadius(8)
-
-                    Text(runner.searchQuery.isEmpty ? runner.selectedCategory.summary : "\(filteredTools.count) matching actions")
-                        .font(.system(size: 10))
+                HStack(spacing: 6) {
+                    Image(systemName: "magnifyingglass")
                         .foregroundStyle(t.textSecondary)
-                        .lineLimit(2)
+                        .font(.system(size: 11))
+                    TextField("Filter actions…", text: $runner.searchQuery)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .foregroundStyle(t.textPrimary)
+                    if !runner.searchQuery.isEmpty {
+                        Button { runner.searchQuery = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(t.textSecondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .background(t.bgElevated)
+                .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border.opacity(0.7), lineWidth: 1))
+                .cornerRadius(7)
                 .padding(10)
-                .background(t.bgSurface.opacity(0.6))
 
-                Rectangle().fill(t.border).frame(height: 1)
+                Rectangle().fill(t.border.opacity(0.7)).frame(height: 1)
 
                 ScrollView {
-                    LazyVStack(spacing: 5) {
+                    LazyVStack(spacing: 3) {
                         ForEach(filteredTools) { tool in
                             let isSelected = runner.selectedTool.id == tool.id
                             let badge = badgeColor(tool.backend, theme: t)
                             Button {
                                 runner.selectTool(tool)
                             } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(alignment: .top, spacing: 6) {
-                                        Button {
-                                            runner.toggleFavorite(tool.id)
-                                        } label: {
-                                            Image(systemName: runner.favoriteToolIds.contains(tool.id) ? "star.fill" : "star")
-                                                .font(.system(size: 10))
-                                                .foregroundStyle(runner.favoriteToolIds.contains(tool.id) ? t.warning : t.textSecondary.opacity(0.55))
-                                        }
-                                        .buttonStyle(.plain)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(alignment: .center, spacing: 6) {
                                         Text(tool.title)
-                                            .font(.system(size: 12, weight: .bold))
-                                            .foregroundStyle(isSelected ? t.textPrimary : t.textPrimary.opacity(0.9))
-                                            .multilineTextAlignment(.leading)
+                                            .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                            .foregroundStyle(t.textPrimary)
+                                            .lineLimit(1)
                                         Spacer()
+                                        if runner.favoriteToolIds.contains(tool.id) {
+                                            Image(systemName: "star.fill")
+                                                .font(.system(size: 9))
+                                                .foregroundStyle(t.warning)
+                                        }
                                         Text(badge.0)
-                                            .font(.system(size: 9, weight: .black, design: .monospaced))
-                                            .padding(.horizontal, 5)
-                                            .padding(.vertical, 2)
-                                            .background(badge.1.opacity(0.18))
-                                            .foregroundStyle(badge.1)
-                                            .cornerRadius(4)
+                                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                                            .foregroundStyle(badge.1.opacity(0.9))
                                     }
-                                    Text(tool.toolName)
-                                        .font(.system(size: 10, design: .monospaced))
-                                        .foregroundStyle(t.accentSecondary)
-                                    Text("→ \(tool.expectedOutcome)")
-                                        .font(.system(size: 10))
+                                    Text(tool.expectedOutcome)
+                                        .font(.system(size: 11))
                                         .foregroundStyle(t.textSecondary)
-                                        .lineLimit(2)
+                                        .lineLimit(1)
                                 }
-                                .padding(9)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(
-                                    RoundedRectangle(cornerRadius: 8)
-                                        .fill(isSelected ? t.bgElevated : t.bgSurface.opacity(0.55))
-                                        .overlay(
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .stroke(isSelected ? t.accent : t.border.opacity(0.5), lineWidth: isSelected ? 1.5 : 1)
-                                        )
+                                    RoundedRectangle(cornerRadius: 7)
+                                        .fill(isSelected ? t.accent.opacity(0.14) : Color.clear)
                                 )
                             }
                             .buttonStyle(.plain)
@@ -6934,33 +6894,34 @@ struct ContentView: View {
                                     runner.selectTool(tool)
                                     runner.runCurrentTool()
                                 } label: {
-                                    Label("Run Now", systemImage: "play.fill")
+                                    Label("Run Action", systemImage: "play.fill")
                                 }
-                                .disabled(runner.isRunning)
-
+                                Button {
+                                    runner.selectTool(tool)
+                                    runner.runCurrentActionElevated()
+                                } label: {
+                                    Label("Run Elevated (Admin)", systemImage: "lock.shield")
+                                }
                                 Button {
                                     runner.selectTool(tool)
                                     runner.runInITerm2()
                                 } label: {
-                                    Label("Run in iTerm2", systemImage: "terminal")
+                                    Label(runner.hasITerm2 ? "Run in iTerm2" : "Run in Terminal", systemImage: "terminal")
                                 }
-
                                 Divider()
-
                                 Button {
                                     runner.toggleFavorite(tool.id)
                                 } label: {
                                     Label(
-                                        runner.favoriteToolIds.contains(tool.id) ? "Remove from Favorites" : "Add to Favorites",
-                                        systemImage: runner.favoriteToolIds.contains(tool.id) ? "star.slash" : "star.fill"
+                                        runner.favoriteToolIds.contains(tool.id) ? "Unpin Favorite" : "Pin to Favorites",
+                                        systemImage: runner.favoriteToolIds.contains(tool.id) ? "star.slash" : "star"
                                     )
                                 }
-
                                 Button {
                                     NSPasteboard.general.clearContents()
-                                    NSPasteboard.general.setString(tool.defaultArg1, forType: .string)
+                                    NSPasteboard.general.setString(tool.defaultArg1.isEmpty ? tool.toolName : tool.defaultArg1, forType: .string)
                                 } label: {
-                                    Label("Copy Default Command", systemImage: "doc.on.doc")
+                                    Label("Copy Command", systemImage: "doc.on.doc")
                                 }
                             }
                         }
@@ -6968,125 +6929,35 @@ struct ContentView: View {
                     .padding(8)
                 }
             }
-            .frame(width: 295)
+            .frame(width: 280)
             .background(t.bgCanvas)
 
-            Rectangle().fill(t.border).frame(width: 1)
+            Rectangle().fill(t.border.opacity(0.7)).frame(width: 1)
 
             // =================================================================
-            // PANE 3: Command Deck Detail Workspace
+            // PANE 3: Focused Detail Workspace (4-Element HIG Header)
             // =================================================================
             VStack(alignment: .leading, spacing: 10) {
-                // Top Action & Theme Bar (Separated Mobile & Software Menus)
-                HStack(spacing: 8) {
-                    mobileToolbarMenu(theme: t)
-                    softwareToolbarMenu(theme: t)
-
-                    // Live Theme Switcher
-                    Menu {
-                        ForEach(ZpxThemeId.allCases) { tid in
-                            Button {
-                                runner.themeId = tid
-                            } label: {
-                                Label(tid.rawValue, systemImage: runner.themeId == tid ? "checkmark" : "paintpalette")
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 5) {
-                            Circle().fill(t.accent).frame(width: 8, height: 8)
-                            Text(runner.themeId.rawValue)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(t.textPrimary)
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(t.bgElevated)
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
-                        .cornerRadius(7)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(runner.selectedCategory.rawValue)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(t.textPrimary)
+                        Text(runner.telemetrySummary)
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(t.textSecondary)
+                            .lineLimit(1)
                     }
-                    .menuStyle(.borderlessButton)
-
-                    // Unrestricted Status Pill
-                    Text(runner.unrestrictedMode ? "UNRESTRICTED" : "POLICY BROKER")
-                        .font(.system(size: 10, weight: .black, design: .monospaced))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background((runner.unrestrictedMode ? t.success : t.warning).opacity(0.18))
-                        .foregroundStyle(runner.unrestrictedMode ? t.success : t.warning)
-                        .overlay(Capsule().stroke((runner.unrestrictedMode ? t.success : t.warning).opacity(0.6), lineWidth: 1))
-                        .clipShape(Capsule())
-
-                    Button {
-                        runner.showCombosSheet = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "bolt.fill")
-                                .foregroundStyle(t.accent)
-                            Text("Combos (\(runner.allCombos.count))")
-                                .font(.system(size: 11, weight: .bold))
-                                .foregroundStyle(t.textPrimary)
-                        }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 6)
-                        .background(t.bgElevated)
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.accent.opacity(0.5), lineWidth: 1))
-                        .cornerRadius(7)
-                    }
-                    .buttonStyle(.plain)
-
-                    Button {
-                        runner.refreshTelemetry()
-                    } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: "waveform.path.ecg")
-                                .foregroundStyle(t.accentSecondary)
-                            Text(runner.telemetrySummary)
-                                .font(.system(size: 10, weight: .semibold, design: .monospaced))
-                                .foregroundStyle(t.textSecondary)
-                                .lineLimit(1)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(t.bgSurface)
-                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(t.border, lineWidth: 1))
-                        .cornerRadius(7)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Click to refresh live CPU load, free disk, and connected iOS/ADB device counts")
 
                     Spacer()
 
-                    Button {
-                        runner.runInITerm2()
-                    } label: {
-                        Label(runner.hasITerm2 ? "iTerm2" : "Terminal", systemImage: "terminal.fill")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(t.accentSecondary)
-
-                    Button {
-                        runner.askAiAboutCurrentOutput()
-                    } label: {
-                        Label("Ask AI", systemImage: "sparkles")
-                            .font(.system(size: 11, weight: .semibold))
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(t.accent)
-                    .disabled(runner.isRunning)
-
-                    Button {
-                        runner.showSettingsSheet = true
-                    } label: {
-                        Image(systemName: "gearshape.fill")
-                    }
-                    .buttonStyle(.bordered)
+                    usbTargetMenu(theme: t)
+                    workbenchMenu(theme: t)
 
                     if runner.isRunning {
                         Button(action: { runner.stopCurrentProcess() }) {
-                            Label("STOP", systemImage: "stop.fill")
-                                .font(.system(size: 12, weight: .black))
-                                .padding(.horizontal, 6)
+                            Label("Stop", systemImage: "stop.fill")
+                                .font(.system(size: 12, weight: .semibold))
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(t.danger)
@@ -7094,9 +6965,8 @@ struct ContentView: View {
                     }
 
                     Button(action: { runner.runCurrentTool() }) {
-                        Label(runner.isRunning ? "Running…" : "RUN", systemImage: "play.fill")
-                            .font(.system(size: 12, weight: .black))
-                            .padding(.horizontal, 6)
+                        Label(runner.isRunning ? "Running…" : "Run", systemImage: "play.fill")
+                            .font(.system(size: 12, weight: .semibold))
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(t.accent)
@@ -7166,7 +7036,7 @@ struct ContentView: View {
                 }
 
                 // Clickable Multi-Device Target Pills (shown in All & Mobile planes)
-                if runner.activePlane != .software {
+                if runner.activePlane == .all || runner.activePlane == .ios || runner.activePlane == .android {
                 HStack(spacing: 8) {
                     HStack(spacing: 4) {
                         Circle()
@@ -7624,10 +7494,10 @@ struct ZeroPhoenixApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("ZeroPhoenix Command Deck") {
+        WindowGroup("ZeroPhoenix") {
             ContentView(runner: runner)
         }
-        .defaultSize(width: 1380, height: 880)
+        .defaultSize(width: 1340, height: 860)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Choose Workspace Folder…") { runner.browseWorkspace() }
@@ -7640,43 +7510,27 @@ struct ZeroPhoenixApp: App {
                 }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
                 Divider()
-                Button("All Host Binaries Explorer…") { runner.showHostToolsSheet = true }
-                    .keyboardShortcut("b", modifiers: [.command, .shift])
-                Button("Combo Pipelines…") { runner.showCombosSheet = true }
-                    .keyboardShortcut("k", modifiers: [.command, .shift])
-                Button("Run Ledger & History…") {
-                    runner.reloadLedger()
-                    runner.showLedgerSheet = true
-                }
-                .keyboardShortcut("h", modifiers: [.command, .shift])
-                Button("DAG Workflows & Fleet Fan-Out…") { runner.showDAGSheet = true }
-                    .keyboardShortcut("d", modifiers: [.command, .shift])
-                Button("Open Evidence Vault in Finder") { runner.revealVaultInFinder() }
-                Button("Typed Plugins SDK…") {
-                    runner.reloadPlugins()
-                    runner.showPluginsSheet = true
-                }
-                .keyboardShortcut("p", modifiers: [.command, .shift])
-                Button("Binary & Firmware Workbench…") { runner.showWorkbenchSheet = true }
-                    .keyboardShortcut("w", modifiers: [.command, .shift])
-                Button("Paths & AI Settings…") { runner.showSettingsSheet = true }
+                Button("Settings & Paths…") { runner.showSettingsSheet = true }
                     .keyboardShortcut(",", modifiers: .command)
-                Divider()
-                Button("Reset Persisted CPG State") { runner.resetGraphState() }
-                    .keyboardShortcut("k", modifiers: .command)
             }
 
-            CommandMenu("Workspace") {
-                Section("Active Plane") {
-                    Button("All Planes") { runner.setWorkspacePlane(.all) }
+            CommandMenu("View") {
+                Section("Workspaces") {
+                    Button("All Subsystems") { runner.setWorkspacePlane(.all) }
                         .keyboardShortcut("1", modifiers: .command)
-                    Button("Mobile & Silicon") { runner.setWorkspacePlane(.mobile) }
+                    Button("iOS & Apple Devices") { runner.setWorkspacePlane(.ios) }
                         .keyboardShortcut("2", modifiers: .command)
-                    Button("Software & Systems") { runner.setWorkspacePlane(.software) }
+                    Button("Android & Silicon") { runner.setWorkspacePlane(.android) }
                         .keyboardShortcut("3", modifiers: .command)
+                    Button("macOS & Darwin") { runner.setWorkspacePlane(.macos) }
+                        .keyboardShortcut("4", modifiers: .command)
+                    Button("Security & Network") { runner.setWorkspacePlane(.security) }
+                        .keyboardShortcut("5", modifiers: .command)
+                    Button("Engineering & AI") { runner.setWorkspacePlane(.dev) }
+                        .keyboardShortcut("6", modifiers: .command)
                 }
                 Divider()
-                Section("Output View") {
+                Section("Console View") {
                     Button("Raw Console") { runner.outputViewMode = .raw }
                         .keyboardShortcut("1", modifiers: [.command, .option])
                     Button("Structured Table") { runner.outputViewMode = .structured }
@@ -7685,112 +7539,106 @@ struct ZeroPhoenixApp: App {
                         .keyboardShortcut("3", modifiers: [.command, .option])
                 }
                 Divider()
-                Toggle("Favorites Only", isOn: $runner.favoritesOnly)
+                Toggle("Pinned Favorites Only", isOn: $runner.favoritesOnly)
                     .keyboardShortcut("f", modifiers: [.command, .shift])
-                Toggle("Unrestricted Host Mode", isOn: $runner.unrestrictedMode)
                 Toggle("Interactive PTY + ANSI Color", isOn: $runner.useInteractivePTY)
-                Divider()
-                Menu("Switch UI Theme") {
+                Menu("Theme") {
                     ForEach(ZpxThemeId.allCases) { tid in
                         Button(runner.themeId == tid ? "✓ \(tid.rawValue)" : tid.rawValue) {
                             runner.themeId = tid
                         }
                     }
                 }
-                Button("Refresh Telemetry & USB Devices") { runner.refreshTelemetry() }
-                    .keyboardShortcut("r", modifiers: .command)
             }
 
-            CommandMenu("Mobile") {
-                Menu("Active USB Targets (\(runner.connectedDevices.count))") {
-                    if runner.connectedDevices.isEmpty {
-                        Text("No USB devices detected")
-                    } else {
-                        ForEach(runner.connectedDevices) { chip in
-                            Button(runner.activeTargetDeviceId == chip.id
-                                   ? "✓ \(chip.platform): \(chip.name) [\(chip.shortId)]"
-                                   : "\(chip.platform): \(chip.name) [\(chip.shortId)]") {
-                                runner.selectDeviceChip(chip)
-                            }
-                        }
-                    }
-                    Divider()
-                    Button("Rescan USB Devices") { runner.refreshConnectedDevices() }
-                    if !runner.activeTargetDeviceId.isEmpty {
-                        Button("Clear Active Target") { runner.clearDeviceTarget() }
-                    }
-                }
-                Menu("Mobile Combos") {
-                    ForEach(runner.allCombos.filter { ZpxCategory(rawValue: $0.category)?.plane == .mobile }) { combo in
-                        Button("\(combo.title) (\(combo.steps.count) steps)") {
-                            runner.setWorkspacePlane(.mobile)
-                            runner.runCombo(combo)
-                        }
-                    }
-                }
+            CommandMenu("iOS") {
+                Button("Switch to iOS Workspace") { runner.setWorkspacePlane(.ios) }
+                Button("Rescan Connected iOS / USB Devices") { runner.refreshConnectedDevices() }
                 Divider()
-                Section("Apple iOS & BootROM") {
-                    categoryMenu(.ios)
-                    categoryMenu(.iosDeep)
-                    categoryMenu(.factory)
-                    categoryMenu(.dfuBootrom)
-                }
-                Divider()
-                Section("Android, Silicon & Forensics") {
-                    categoryMenu(.androidDeep)
-                    categoryMenu(.omni)
-                    categoryMenu(.usb)
-                    categoryMenu(.forensics)
-                }
+                categoryMenu(.ios)
+                categoryMenu(.iosDeep)
+                categoryMenu(.factory)
+                categoryMenu(.dfuBootrom)
             }
 
-            CommandMenu("Software") {
-                Menu("Software Combos") {
-                    ForEach(runner.allCombos.filter { (ZpxCategory(rawValue: $0.category)?.plane ?? .software) == .software }) { combo in
-                        Button("\(combo.title) (\(combo.steps.count) steps)") {
-                            runner.setWorkspacePlane(.software)
-                            runner.runCombo(combo)
-                        }
-                    }
-                }
+            CommandMenu("Android") {
+                Button("Switch to Android Workspace") { runner.setWorkspacePlane(.android) }
+                Button("Rescan ADB / Fastboot / EDL Devices") { runner.refreshConnectedDevices() }
                 Divider()
-                Menu("Engineering & Builds") {
-                    categoryMenu(.xcodeSwift)
-                    categoryMenu(.devBin)
-                    categoryMenu(.gitGithub)
-                    categoryMenu(.brewPackages)
-                    categoryMenu(.pythonNode)
-                    categoryMenu(.cpg)
-                    categoryMenu(.disasm)
-                    categoryMenu(.cdt)
+                categoryMenu(.androidDeep)
+                categoryMenu(.omni)
+                categoryMenu(.usb)
+                categoryMenu(.forensics)
+            }
+
+            CommandMenu("macOS") {
+                Button("Switch to macOS Workspace") { runner.setWorkspacePlane(.macos) }
+                Divider()
+                categoryMenu(.macos)
+                categoryMenu(.launchdServices)
+                categoryMenu(.kernelSysctl)
+                categoryMenu(.storage)
+                categoryMenu(.gpuMetal)
+                categoryMenu(.perf)
+                categoryMenu(.sysPrefs)
+                categoryMenu(.vroot)
+                categoryMenu(.system)
+            }
+
+            CommandMenu("Security") {
+                Button("Switch to Security Workspace") { runner.setWorkspacePlane(.security) }
+                Divider()
+                categoryMenu(.security)
+                categoryMenu(.permissions)
+                categoryMenu(.cryptoPKI)
+                categoryMenu(.network)
+                categoryMenu(.disasm)
+            }
+
+            CommandMenu("Dev") {
+                Button("Switch to Engineering & AI Workspace") { runner.setWorkspacePlane(.dev) }
+                Divider()
+                categoryMenu(.xcodeSwift)
+                categoryMenu(.devBin)
+                categoryMenu(.gitGithub)
+                categoryMenu(.brewPackages)
+                categoryMenu(.pythonNode)
+                categoryMenu(.cpg)
+                categoryMenu(.cdt)
+                categoryMenu(.mediaAudio)
+                categoryMenu(.ai)
+                categoryMenu(.localAI)
+            }
+
+            CommandMenu("Workbench") {
+                Button("Binary & Firmware Workbench…") { runner.showWorkbenchSheet = true }
+                    .keyboardShortcut("w", modifiers: [.command, .shift])
+                Button("Typed Plugins SDK…") {
+                    runner.reloadPlugins()
+                    runner.showPluginsSheet = true
                 }
-                Menu("macOS & Kernel") {
-                    categoryMenu(.macos)
-                    categoryMenu(.kernelSysctl)
-                    categoryMenu(.launchdServices)
-                    categoryMenu(.sysPrefs)
-                    categoryMenu(.gpuMetal)
-                    categoryMenu(.perf)
-                    categoryMenu(.vroot)
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+                Button("DAG Workflows & Fleet Fan-Out…") { runner.showDAGSheet = true }
+                    .keyboardShortcut("d", modifiers: [.command, .shift])
+                Button("Combo Pipelines…") { runner.showCombosSheet = true }
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
+                Button("Run Ledger & History…") {
+                    runner.reloadLedger()
+                    runner.showLedgerSheet = true
                 }
-                Menu("Security, Network & Storage") {
-                    categoryMenu(.permissions)
-                    categoryMenu(.security)
-                    categoryMenu(.cryptoPKI)
-                    categoryMenu(.network)
-                    categoryMenu(.storage)
-                    categoryMenu(.mediaAudio)
-                    categoryMenu(.system)
-                }
-                Menu("AI & Local Models") {
-                    categoryMenu(.ai)
-                    categoryMenu(.localAI)
-                }
+                .keyboardShortcut("h", modifiers: [.command, .shift])
+                Button("Host Binaries Explorer…") { runner.showHostToolsSheet = true }
+                    .keyboardShortcut("b", modifiers: [.command, .shift])
+                Divider()
+                Button("Open Evidence Vault in Finder") { runner.revealVaultInFinder() }
             }
 
             CommandMenu("Run") {
                 Button("Run Selected Action") { runner.runCurrentTool() }
                     .keyboardShortcut(.return, modifiers: .command)
+                    .disabled(runner.isRunning)
+                Button("Run Selected Action Elevated (Admin)") { runner.runCurrentActionElevated() }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
                     .disabled(runner.isRunning)
                 Button("Stop Running Process") { runner.stopCurrentProcess() }
                     .keyboardShortcut(".", modifiers: .command)
@@ -7798,20 +7646,12 @@ struct ZeroPhoenixApp: App {
                 Button("Clear Output Console") { runner.outputText = "" }
                     .keyboardShortcut("l", modifiers: .command)
                 Divider()
-                Button("Run Current Action in iTerm2") { runner.runInITerm2() }
+                Button("Open in iTerm2 / Terminal") { runner.runInITerm2() }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
-                Button("Open ZeroPhoenix REPL in iTerm2") { runner.openInteractiveReplInITerm2() }
-                Button("Run Self-Test Suite") { runner.runSelfTests() }
-                    .keyboardShortcut("t", modifiers: .command)
-                Divider()
                 Button("Ask AI About Current Output") { runner.askAiAboutCurrentOutput() }
                     .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Test Local LLM Connection") { runner.testLlmConnection() }
-                Menu("LLM Endpoint Presets") {
-                    Button("Ollama (127.0.0.1:11434)") { runner.applyLlmPreset(port: "11434", model: "qwen2.5-coder:7b") }
-                    Button("llama.cpp (127.0.0.1:8080)") { runner.applyLlmPreset(port: "8080", model: "local-model") }
-                    Button("MLX / LM Studio (127.0.0.1:1234)") { runner.applyLlmPreset(port: "1234", model: "local-model") }
-                }
+                Button("Run Self-Test Suite") { runner.runSelfTests() }
+                    .keyboardShortcut("t", modifiers: .command)
             }
         }
     }

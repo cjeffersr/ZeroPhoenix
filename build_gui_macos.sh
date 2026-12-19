@@ -6,6 +6,23 @@ APP_NAME="ZeroPhoenix"
 APP_BUNDLE="${SCRIPT_DIR}/${APP_NAME}.app"
 CONTENTS="${APP_BUNDLE}/Contents"
 MACOS_DIR="${CONTENTS}/MacOS"
+ENTITLEMENTS="${SCRIPT_DIR}/ZeroPhoenix.entitlements"
+EXPORT_DIR="${SCRIPT_DIR}/export"
+ZIP_OUT="${EXPORT_DIR}/ZeroPhoenix-1.2-macOS-arm64.zip"
+
+NOTARY_PROFILE=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --notarize)
+      NOTARY_PROFILE="${2:-}"
+      shift 2
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+  esac
+done
 
 if [[ "$(uname -s)" != "Darwin" ]]; then
   echo "Error: ZeroPhoenix.app must be built on macOS with Xcode / Swift." >&2
@@ -17,7 +34,34 @@ if [[ ! -f "${SCRIPT_DIR}/ZeroPhoenixGUI.swift" ]]; then
   exit 1
 fi
 
-mkdir -p "${MACOS_DIR}"
+detect_signing_identity() {
+  if [[ -n "${ZPX_CODESIGN_IDENTITY:-}" ]]; then
+    echo "${ZPX_CODESIGN_IDENTITY}"
+    return 0
+  fi
+  local dev_id
+  dev_id="$(security find-identity -v -p codesigning 2>/dev/null \
+    | grep -m1 'Developer ID Application:' \
+    | sed -E 's/.*"([^"]+)".*/\1/' || true)"
+  if [[ -n "${dev_id}" ]]; then
+    echo "${dev_id}"
+    return 0
+  fi
+  local apple_dev
+  apple_dev="$(security find-identity -v -p codesigning 2>/dev/null \
+    | grep -m1 'Apple Development:' \
+    | sed -E 's/.*"([^"]+)".*/\1/' || true)"
+  if [[ -n "${apple_dev}" ]]; then
+    echo "${apple_dev}"
+    return 0
+  fi
+  echo "-"
+}
+
+SIGN_ID="$(detect_signing_identity)"
+echo "==> Signing identity: ${SIGN_ID}"
+
+mkdir -p "${MACOS_DIR}" "${EXPORT_DIR}"
 
 cat > "${CONTENTS}/Info.plist" << 'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -33,7 +77,7 @@ cat > "${CONTENTS}/Info.plist" << 'PLIST'
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
-  <string>1.2</string>
+  <string>3.0</string>
   <key>LSMinimumSystemVersion</key>
   <string>13.0</string>
   <key>NSHighResolutionCapable</key>
@@ -41,7 +85,7 @@ cat > "${CONTENTS}/Info.plist" << 'PLIST'
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
   <key>NSAppleEventsUsageDescription</key>
-  <string>ZeroPhoenix uses Apple Events to run commands and interactive REPL sessions in iTerm2 or Terminal.</string>
+  <string>ZeroPhoenix uses Apple Events to run commands, elevated admin actions, and interactive REPL sessions in iTerm2 or Terminal.</string>
   <key>NSDesktopFolderUsageDescription</key>
   <string>ZeroPhoenix accesses your Desktop folder when analyzing workspaces or exporting artifacts.</string>
   <key>NSDownloadsFolderUsageDescription</key>
@@ -62,8 +106,20 @@ PLIST
 
 printf 'APPL????' > "${CONTENTS}/PkgInfo"
 
-echo "==> Compiling ZeroPhoenixGUI.swift..."
-swiftc -O -parse-as-library "${SCRIPT_DIR}/ZeroPhoenixGUI.swift" -o "${MACOS_DIR}/ZeroPhoenixGUI"
+SWIFT_SOURCES=("${SCRIPT_DIR}/ZeroPhoenixGUI.swift")
+if [[ -f "${SCRIPT_DIR}/Sources/ZeroPhoenixOverhaul/ElevationAndPermissions.swift" ]]; then
+  SWIFT_SOURCES+=("${SCRIPT_DIR}/Sources/ZeroPhoenixOverhaul/ElevationAndPermissions.swift")
+fi
+
+echo "==> Compiling Swift sources (${#SWIFT_SOURCES[@]} files)..."
+swiftc -O -parse-as-library \
+  -framework SwiftUI \
+  -framework AppKit \
+  -framework IOKit \
+  -framework Security \
+  -lsqlite3 \
+  "${SWIFT_SOURCES[@]}" \
+  -o "${MACOS_DIR}/ZeroPhoenixGUI"
 
 if [[ -x "${SCRIPT_DIR}/zerophoenix" ]]; then
   echo "==> Bundling zerophoenix into ${MACOS_DIR}/zerophoenix..."
@@ -88,31 +144,60 @@ if [[ -f "${SCRIPT_DIR}/resources/zpx_combos.json" ]]; then
   echo "==> Bundling zpx_combos.json..."
   cp -f "${SCRIPT_DIR}/resources/zpx_combos.json" "${RESOURCES_DIR}/zpx_combos.json"
 fi
-
-if [[ -f "${SCRIPT_DIR}/ios_misagent_helper.sh" ]]; then
-  cp -f "${SCRIPT_DIR}/ios_misagent_helper.sh" "${RESOURCES_DIR}/ios_misagent_helper.sh"
-  chmod +x "${RESOURCES_DIR}/ios_misagent_helper.sh"
-fi
-if [[ -f "${SCRIPT_DIR}/devicectl_helper.sh" ]]; then
-  cp -f "${SCRIPT_DIR}/devicectl_helper.sh" "${RESOURCES_DIR}/devicectl_helper.sh"
-  chmod +x "${RESOURCES_DIR}/devicectl_helper.sh"
-fi
-if [[ -f "${SCRIPT_DIR}/permission_helper.sh" ]]; then
-  cp -f "${SCRIPT_DIR}/permission_helper.sh" "${RESOURCES_DIR}/permission_helper.sh"
-  chmod +x "${RESOURCES_DIR}/permission_helper.sh"
+if [[ -d "${SCRIPT_DIR}/catalog" ]]; then
+  echo "==> Bundling v3.0 Wave 1 pack manifests (catalog/)..."
+  rm -rf "${RESOURCES_DIR}/catalog"
+  cp -R "${SCRIPT_DIR}/catalog" "${RESOURCES_DIR}/catalog"
 fi
 
-echo "==> Ad-hoc codesigning ${APP_BUNDLE}..."
-codesign --force --deep --sign - "${APP_BUNDLE}"
+for helper in ios_misagent_helper.sh devicectl_helper.sh permission_helper.sh; do
+  if [[ -f "${SCRIPT_DIR}/${helper}" ]]; then
+    cp -f "${SCRIPT_DIR}/${helper}" "${RESOURCES_DIR}/${helper}"
+    chmod +x "${RESOURCES_DIR}/${helper}"
+  fi
+done
+
+SIGN_FLAGS=(--force --sign "${SIGN_ID}")
+if [[ "${SIGN_ID}" != "-" ]]; then
+  SIGN_FLAGS+=(--options runtime --timestamp)
+fi
+
+for nested in "${MACOS_DIR}/omnirescue" "${MACOS_DIR}/zerophoenix"; do
+  if [[ -f "${nested}" ]]; then
+    echo "==> Codesigning nested binary $(basename "${nested}")..."
+    codesign "${SIGN_FLAGS[@]}" "${nested}"
+  fi
+done
+
+echo "==> Codesigning ${APP_BUNDLE}..."
+if [[ "${SIGN_ID}" != "-" && -f "${ENTITLEMENTS}" ]]; then
+  codesign "${SIGN_FLAGS[@]}" --entitlements "${ENTITLEMENTS}" "${APP_BUNDLE}"
+else
+  codesign "${SIGN_FLAGS[@]}" "${APP_BUNDLE}"
+fi
+
+if [[ -n "${NOTARY_PROFILE}" ]]; then
+  if [[ "${SIGN_ID}" == "-" ]]; then
+    echo "ERROR: Cannot notarize an ad-hoc signed bundle. Run in Terminal with your Keychain Developer ID Application cert." >&2
+    exit 1
+  fi
+  echo "==> Submitting to Apple Notary Service (${NOTARY_PROFILE})..."
+  ditto -c -k --sequesterRsrc --keepParent "${APP_BUNDLE}" "${ZIP_OUT}"
+  xcrun notarytool submit "${ZIP_OUT}" --keychain-profile "${NOTARY_PROFILE}" --wait
+  xcrun stapler staple "${APP_BUNDLE}"
+  xcrun stapler validate "${APP_BUNDLE}"
+fi
 
 DESKTOP_APP="/Users/grey/Desktop/${APP_NAME}.app"
 if [[ -d "/Users/grey/Desktop" && "${APP_BUNDLE}" != "${DESKTOP_APP}" ]]; then
   echo "==> Installing standalone bundle to ${DESKTOP_APP}..."
   rm -rf "${DESKTOP_APP}"
   ditto "${APP_BUNDLE}" "${DESKTOP_APP}"
-  codesign --force --deep --sign - "${DESKTOP_APP}"
 fi
+
+echo "==> Refreshing release archive ${ZIP_OUT}..."
+ditto -c -k --sequesterRsrc --keepParent "${DESKTOP_APP}" "${ZIP_OUT}"
 
 echo "==> Built ${APP_BUNDLE}"
 echo "Standalone Desktop app: ${DESKTOP_APP}"
-echo "Launch with: open \"${DESKTOP_APP}\""
+echo "Release zip: ${ZIP_OUT}"

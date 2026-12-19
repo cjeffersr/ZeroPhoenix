@@ -1,0 +1,1108 @@
+{
+  "host_os": "Darwin",
+  "host_arch": "arm64",
+  "packs_verified": 4,
+  "total_subsystems": 100,
+  "ready_subsystems": 86,
+  "total_actions": 300,
+  "write_capable_actions": 123,
+  "schema_error_count": 0,
+  "missing_binaries": {
+    "apktool": 1,
+    "binwalk": 1,
+    "gitleaks": 1,
+    "gpg": 1,
+    "llvm-dwarfdump": 1,
+    "llvm-objdump": 1,
+    "llvm-readelf": 1,
+    "nmap": 1,
+    "protoc": 1,
+    "rvictl": 1,
+    "scrcpy": 1,
+    "syft": 1,
+    "tshark": 1,
+    "yara": 1
+  },
+  "packs": [
+    {
+      "pack_id": "ios_apple",
+      "title": "iOS / Apple Devices",
+      "domain": "ios",
+      "subsystem_count": 25,
+      "ready_subsystems": 24,
+      "total_actions": 75,
+      "read_actions": 40,
+      "write_actions": 35,
+      "schema_errors": [],
+      "subsystems": [
+        {
+          "id": "ios_coredevice_rsd",
+          "name": "CoreDevice & RSD Tunnels",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_lockdown_pairing",
+          "name": "Lockdown & Device Pairing",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_dfu_recovery",
+          "name": "DFU & Recovery Mode Ops",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_ipsw_manifest",
+          "name": "IPSW & Firmware Manifests",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_provisioning_entitlements",
+          "name": "Provisioning & Entitlements",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_crash_symbolicator",
+          "name": "Crash Reports & IPS Symbolicator",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_backup_domains",
+          "name": "iOS Backup & Manifest.db",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_sysdiagnose_power",
+          "name": "Sysdiagnose & Power Telemetry",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_mdm_profiles",
+          "name": "MDM & Configuration Profiles",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_simulator_simctl",
+          "name": "iOS Simulator & Runtimes",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_apps_ipa",
+          "name": "iOS Apps & IPA Lifecycle",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_ipa_diff",
+          "name": "IPA Build & Symbol Diffing",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_syslog_live",
+          "name": "iOS Live Syslog & OSLog",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_afc_media",
+          "name": "AFC Media & File Transfer",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_mounter_ddi",
+          "name": "Developer Disk Images (DDI)",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_dvt_processes",
+          "name": "DVT Process & Launch Inspector",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_screenshot_screen",
+          "name": "iOS Screenshot & Screen Ops",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_location_sim",
+          "name": "iOS Location Simulation",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_rvictl_pcap",
+          "name": "iOS RVICTL & Packet Tracing",
+          "status": "MISSING_DEP",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "rvictl"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_springboard_ui",
+          "name": "SpringBoard & Icon Layout",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_webinspector",
+          "name": "iOS WebInspector & Safari Debug",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_mobilegestalt",
+          "name": "MobileGestalt & Hardware Keys",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_dataprotection_keychain",
+          "name": "iOS Data Protection & Entitlement Audit",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_companion_os",
+          "name": "watchOS, tvOS & visionOS Companion",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "ios_mac_dfu_cfgutil",
+          "name": "Apple Silicon Mac DFU & Configurator",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        }
+      ]
+    },
+    {
+      "pack_id": "android_silicon",
+      "title": "Android & Silicon Rescue",
+      "domain": "android",
+      "subsystem_count": 25,
+      "ready_subsystems": 23,
+      "total_actions": 75,
+      "read_actions": 43,
+      "write_actions": 32,
+      "schema_errors": [],
+      "subsystems": [
+        {
+          "id": "and_adb_core",
+          "name": "ADB Devices & Shell Control",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_fastboot_bootloader",
+          "name": "Fastboot & Bootloader Ops",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_omnirescue_edl",
+          "name": "OmniRescue Qualcomm EDL (Sahara/Firehose)",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_omnirescue_brom",
+          "name": "OmniRescue MediaTek BROM / Preloader",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_omnirescue_odin",
+          "name": "OmniRescue Samsung Odin / PIT",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_omnirescue_aoa",
+          "name": "OmniRescue Android AOA HID",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_sparse_simg",
+          "name": "Android Sparse Image (simg) Lab",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_bootimg_ramdisk",
+          "name": "Android BootImg & Ramdisk Lab",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_avb0_vbmeta",
+          "name": "AVB0 Verified Boot & vbmeta",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_ota_crau",
+          "name": "Android OTA Payload (CrAU) Extractor",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_gpt_super",
+          "name": "GPT & Dynamic super Partitions",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_selinux_audit",
+          "name": "Android SELinux & Policy Auditor",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_apex_mainline",
+          "name": "APEX & Project Mainline Modules",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_apk_signing",
+          "name": "APK Signing & Manifest Lab",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "apktool"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_packages_appops",
+          "name": "Packages, Permissions & AppOps",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_binder_dumpsys",
+          "name": "Binder, Services & Exported Surface",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_logcat_bugreport",
+          "name": "Logcat & Bugreportz Capture",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_perfetto_trace",
+          "name": "Perfetto & Systrace Profiling",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_battery_wakelocks",
+          "name": "Battery Historian & Wakelocks",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_scrcpy_display",
+          "name": "Display, Input & scrcpy Bridge",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "scrcpy"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_work_profile_dpm",
+          "name": "Work Profile & Device Policy (dpm)",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_art_dex_compile",
+          "name": "ART, DEX & Compile Profiles",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_modem_ril",
+          "name": "Modem, RIL & Baseband Diagnostics",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_magisk_kernelsu",
+          "name": "Magisk / KernelSU & Overlay Lab",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "and_pull_backup",
+          "name": "ADB Pull, Sync & File Transfer",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        }
+      ]
+    },
+    {
+      "pack_id": "macos_darwin",
+      "title": "macOS & Darwin",
+      "domain": "macos",
+      "subsystem_count": 25,
+      "ready_subsystems": 25,
+      "total_actions": 75,
+      "read_actions": 49,
+      "write_actions": 26,
+      "schema_errors": [],
+      "subsystems": [
+        {
+          "id": "mac_launchd_persistence",
+          "name": "Launchd Agents & Daemons",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_apfs_snapshots",
+          "name": "APFS Snapshots & Volume Groups",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_disk_nvme",
+          "name": "Disks, Partitions & NVMe Health",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_codesign_gatekeeper",
+          "name": "Code Signing & Gatekeeper",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_keychain_certs",
+          "name": "Keychain & Signing Identities",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_unified_logging",
+          "name": "macOS Unified Logging (log)",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_firewall_pf",
+          "name": "PF Firewall & Application Firewall",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_power_thermal",
+          "name": "Power, Thermal & Apple Silicon",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_process_mach",
+          "name": "Process & Mach Telemetry",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_spotlight_fsevents",
+          "name": "Spotlight & FSEvents Monitor",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_coreaudio_midi",
+          "name": "CoreAudio & MIDI Inspector",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_display_metal",
+          "name": "Display, GPU & Metal Capabilities",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_users_dscl",
+          "name": "Users, Groups & Directory Services",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_ssh_hardening",
+          "name": "SSH Keys, Agent & Config Audit",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_package_hygiene",
+          "name": "Package Manager Hygiene",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_network_scutil",
+          "name": "Network Interfaces, Routes & scutil",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_dns_mdns",
+          "name": "DNS, Resolvers & mDNSResponder",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "local_network",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_sysext_kext",
+          "name": "System Extensions & Kernel Exts",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_quarantine_xattr",
+          "name": "Quarantine & Extended Attributes",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_time_ntp",
+          "name": "Time, NTP & Forensic Clock Sync",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_memory_vm",
+          "name": "Virtual Memory, Swap & Pressure",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_open_files_lsof",
+          "name": "Open Files & Listening Sockets (lsof)",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_cron_persistence",
+          "name": "Cron, Login Items & Shell Hooks",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_crash_spindump",
+          "name": "macOS CrashReporter & SpinDumps",
+          "status": "READY",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "mac_ioreg_hardware",
+          "name": "System Profiler & IORegistry Bus",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        }
+      ]
+    },
+    {
+      "pack_id": "security_re_forensics",
+      "title": "Security, RE & Forensics",
+      "domain": "security",
+      "subsystem_count": 25,
+      "ready_subsystems": 14,
+      "total_actions": 75,
+      "read_actions": 45,
+      "write_actions": 30,
+      "schema_errors": [],
+      "subsystems": [
+        {
+          "id": "sec_macho_header",
+          "name": "Mach-O Header & Load Commands",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_elf_sections",
+          "name": "ELF Header, Sections & Segments",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "llvm-readelf"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_disasm_objdump",
+          "name": "Disassembly Workbench",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "llvm-objdump"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_symbols_dwarf",
+          "name": "Symbols & DWARF Debug Info",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "llvm-dwarfdump"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_strings_entropy",
+          "name": "Strings & Entropy Scanner",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_yara_scanner",
+          "name": "YARA Rule Threat Scanner",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "yara"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_binary_diff",
+          "name": "Binary Diff & Hex Patcher",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_firmware_binwalk",
+          "name": "Firmware Signature & Unpacker",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "binwalk"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_sqlite_forensics",
+          "name": "SQLite WAL & Schema Forensics",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_plist_inspector",
+          "name": "Plist & bplist00 Inspector",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_protobuf_decoder",
+          "name": "Raw Protobuf Wire Decoder",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "protoc"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_x509_tls",
+          "name": "X.509 Certificates & TLS Chain Lab",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_gpg_ed25519",
+          "name": "GPG & Detached Artifact Signing",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "gpg"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_jwt_hashes",
+          "name": "JWT Inspector & Cryptographic Hashes",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_memory_vmmap",
+          "name": "Process Memory & Heap Inspector",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_sbom_supplychain",
+          "name": "SBOM Generator (CycloneDX / SPDX)",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "syft"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_secrets_scanner",
+          "name": "Secrets & Credential Scanner",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "gitleaks"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_archive_zipslip",
+          "name": "Archive & Zip-Slip Auditor",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_pcap_tshark",
+          "name": "PCAP & Packet Capture Inspector",
+          "status": "MISSING_DEP",
+          "privilege": "root_elevated",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "tshark"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_nmap_ports",
+          "name": "Local Network & Service Audit",
+          "status": "MISSING_DEP",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [
+            "nmap"
+          ],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_container_audit",
+          "name": "Container & OCI Layer Inspector",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_git_forensics",
+          "name": "Git Commit & Blob Forensics",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_fuzz_sanitizers",
+          "name": "Fuzzing & Sanitizer Triage",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_timeline_builder",
+          "name": "Unified Forensic Timeline Builder",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        },
+        {
+          "id": "sec_evidence_dossier",
+          "name": "Signed Evidence Dossier Exporter",
+          "status": "READY",
+          "privilege": "user",
+          "tcc": "none",
+          "action_count": 3,
+          "missing_dependencies": [],
+          "smoke_test": "skipped"
+        }
+      ]
+    }
+  ]
+}
