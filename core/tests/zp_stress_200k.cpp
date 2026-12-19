@@ -49,8 +49,8 @@ struct DomainStats {
     uint64_t target;
     std::atomic<uint64_t> passed{0};
     std::atomic<uint64_t> failed{0};
-    std::string first_failure;
-    std::mutex fail_mu;
+    std::string first_failure{};
+    std::mutex fail_mu{};
 
     void check(bool ok, const std::string& detail) {
         if (ok) {
@@ -123,7 +123,7 @@ static uint64_t now_ms() {
 
 int main() {
     const uint64_t t_start = now_ms();
-    fs::path sandbox = "/tmp/zp_stress_200k";
+    fs::path sandbox = "/tmp/zp_stress_200k_sandbox";
     std::error_code ec;
     fs::remove_all(sandbox, ec);
     fs::create_directories(sandbox, ec);

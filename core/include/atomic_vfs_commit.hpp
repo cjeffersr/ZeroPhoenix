@@ -59,16 +59,20 @@ public:
         }
         int rfd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC);
         if (rfd >= 0) {
-            std::string bytes;
-            char rbuf[8192];
+            std::uint64_t h = 14695981039346656037ULL;
+            char rbuf[16384];
             for (;;) {
                 ssize_t rn = ::read(rfd, rbuf, sizeof(rbuf));
-                if (rn > 0) bytes.append(rbuf, static_cast<size_t>(rn));
-                else if (rn == 0) break;
+                if (rn > 0) {
+                    for (ssize_t i = 0; i < rn; ++i) {
+                        h ^= static_cast<unsigned char>(rbuf[i]);
+                        h *= 1099511628211ULL;
+                    }
+                } else if (rn == 0) break;
                 else if (errno != EINTR) break;
             }
             ::close(rfd);
-            snap.fnv1a = hash_bytes(bytes);
+            snap.fnv1a = h;
         }
         snap.xattrs = read_xattrs(path);
         return snap;
@@ -96,7 +100,7 @@ public:
         auto tmp_path = parent_dir /
             ("." + host_path.filename().string() + ".zpxtmp." + std::to_string(::getpid()) + "." + std::to_string(seq));
 
-        int fd = ::open(tmp_path.c_str(), O_WRONLY | O_CREAT | O_EXCL, expected.existed ? expected.mode : 0644);
+        int fd = ::open(tmp_path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, expected.existed ? expected.mode : 0644);
         if (fd < 0) {
             res.err_no = errno;
             return res;
@@ -137,6 +141,12 @@ public:
             res.err_no = errno;
             ::unlink(tmp_path.c_str());
             return res;
+        }
+
+        int dir_fd = ::open(parent_dir.c_str(), O_RDONLY | O_CLOEXEC);
+        if (dir_fd >= 0) {
+            (void)::fsync(dir_fd);
+            ::close(dir_fd);
         }
 
         res.ok = true;

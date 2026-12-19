@@ -8,6 +8,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
+#include <fcntl.h>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -16,6 +17,7 @@
 #include <sstream>
 #include <string>
 #include <thread>
+#include <unistd.h>
 #include <vector>
 
 namespace zpx::hardening {
@@ -37,8 +39,17 @@ public:
     WalLedgerActor(std::filesystem::path db_path, std::filesystem::path blob_dir)
         : db_path_(std::move(db_path)), blob_dir_(std::move(blob_dir)) {
         std::error_code ec;
-        std::filesystem::create_directories(db_path_.parent_path(), ec);
+        if (!db_path_.parent_path().empty()) {
+            std::filesystem::create_directories(db_path_.parent_path(), ec);
+        }
         std::filesystem::create_directories(blob_dir_, ec);
+        for (const auto& entry : std::filesystem::directory_iterator(blob_dir_, ec)) {
+            if (ec) break;
+            std::error_code fec;
+            if (entry.is_regular_file(fec) && entry.path().extension() == ".tmp") {
+                std::filesystem::remove(entry.path(), fec);
+            }
+        }
         int rc = ::sqlite3_open_v2(
             db_path_.c_str(), &db_,
             SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nullptr);
@@ -201,16 +212,35 @@ private:
                         }
                         if (need_write) {
                             auto tmp_blob = blob_dir_ / (hash + ".blob.tmp");
-                            std::ofstream ofs(tmp_blob, std::ios::binary | std::ios::trunc);
-                            ofs.write(op.payload.data(), static_cast<std::streamsize>(op.payload.size()));
-                            ofs.flush();
-                            if (!ofs.good()) {
+                            int bfd = ::open(tmp_blob.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW | O_CLOEXEC, 0644);
+                            if (bfd < 0) {
+                                io_errors_.fetch_add(1, std::memory_order_relaxed);
+                                continue;
+                            }
+                            const char* bp = op.payload.data();
+                            std::size_t brem = op.payload.size();
+                            bool write_ok = true;
+                            while (brem > 0) {
+                                ssize_t bw = ::write(bfd, bp, brem);
+                                if (bw < 0) {
+                                    if (errno == EINTR) continue;
+                                    write_ok = false;
+                                    break;
+                                }
+                                if (bw == 0) { write_ok = false; break; }
+                                bp += bw;
+                                brem -= static_cast<std::size_t>(bw);
+                            }
+                            if (write_ok) {
+                                if (::fsync(bfd) != 0) write_ok = false;
+                            }
+                            ::close(bfd);
+                            if (!write_ok) {
                                 io_errors_.fetch_add(1, std::memory_order_relaxed);
                                 std::error_code rmec;
                                 std::filesystem::remove(tmp_blob, rmec);
                                 continue;
                             }
-                            ofs.close();
                             std::error_code ren_ec;
                             std::filesystem::rename(tmp_blob, blob_path, ren_ec);
                             if (ren_ec) {

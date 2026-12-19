@@ -121,6 +121,22 @@ swiftc -O -parse-as-library \
   "${SWIFT_SOURCES[@]}" \
   -o "${MACOS_DIR}/ZeroPhoenixGUI"
 
+# Rebuild zerophoenix automatically if missing or older than zerophoenix.cpp / core/include/*.hpp
+NEED_CPP_REBUILD=0
+if [[ ! -x "${SCRIPT_DIR}/zerophoenix" ]]; then
+  NEED_CPP_REBUILD=1
+elif [[ -f "${SCRIPT_DIR}/zerophoenix.cpp" && "${SCRIPT_DIR}/zerophoenix.cpp" -nt "${SCRIPT_DIR}/zerophoenix" ]]; then
+  NEED_CPP_REBUILD=1
+elif [[ -d "${SCRIPT_DIR}/core/include" ]] && find "${SCRIPT_DIR}/core/include" -type f -name '*.hpp' -newer "${SCRIPT_DIR}/zerophoenix" | grep -q .; then
+  NEED_CPP_REBUILD=1
+fi
+
+if [[ "${NEED_CPP_REBUILD}" -eq 1 && -f "${SCRIPT_DIR}/zerophoenix.cpp" ]]; then
+  echo "==> Recompiling zerophoenix.cpp (source/headers newer than binary)..."
+  clang++ -std=c++23 -Wall -Wextra -O2 -pthread -I"${SCRIPT_DIR}/core/include" \
+    "${SCRIPT_DIR}/zerophoenix.cpp" -lsqlite3 -o "${SCRIPT_DIR}/zerophoenix"
+fi
+
 if [[ -x "${SCRIPT_DIR}/zerophoenix" ]]; then
   echo "==> Bundling zerophoenix into ${MACOS_DIR}/zerophoenix..."
   cp -f "${SCRIPT_DIR}/zerophoenix" "${MACOS_DIR}/zerophoenix"

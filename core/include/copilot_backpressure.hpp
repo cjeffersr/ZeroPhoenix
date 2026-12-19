@@ -83,16 +83,38 @@ public:
                            " bytes) exceeds CopilotBridge ceiling (" + std::to_string(kMaxPayloadBytes) + " bytes)";
                 return d;
             }
-            const std::size_t half = (kMaxPayloadBytes - 128) / 2;
+            const std::size_t max_half = (kMaxPayloadBytes - 128) / 2;
+            // Walk head_end backward off any UTF-8 continuation bytes or incomplete lead byte
+            std::size_t head_end = max_half;
+            while (head_end > 0 && (static_cast<unsigned char>(raw_payload[head_end]) & 0xC0) == 0x80) {
+                --head_end;
+            }
+            if (head_end > 0) {
+                unsigned char lead = static_cast<unsigned char>(raw_payload[head_end - 1]);
+                std::size_t seq_len = 1;
+                if ((lead & 0xE0) == 0xC0) seq_len = 2;
+                else if ((lead & 0xF0) == 0xE0) seq_len = 3;
+                else if ((lead & 0xF8) == 0xF0) seq_len = 4;
+                if (seq_len > 1) {
+                    // Check if lead byte starts a sequence that would extend past head_end
+                    --head_end;
+                }
+            }
+            // Walk tail_start forward past any UTF-8 continuation bytes
+            std::size_t tail_start = raw_payload.size() - max_half;
+            while (tail_start < raw_payload.size() &&
+                   (static_cast<unsigned char>(raw_payload[tail_start]) & 0xC0) == 0x80) {
+                ++tail_start;
+            }
             d.bounded_payload.reserve(kMaxPayloadBytes);
-            d.bounded_payload.append(raw_payload.substr(0, half));
+            d.bounded_payload.append(raw_payload.substr(0, head_end));
             d.bounded_payload.append("\n... [CPG-SLICED: omitted ");
-            d.bounded_payload.append(std::to_string(raw_payload.size() - 2 * half));
+            d.bounded_payload.append(std::to_string(tail_start > head_end ? (tail_start - head_end) : 0));
             d.bounded_payload.append(" bytes] ...\n");
-            d.bounded_payload.append(raw_payload.substr(raw_payload.size() - half));
+            d.bounded_payload.append(raw_payload.substr(tail_start));
             d.allowed = true;
             d.was_sliced = true;
-            d.reason = "Sliced to token budget";
+            d.reason = "Sliced to token budget (UTF-8 boundary-safe)";
             return d;
         }
 

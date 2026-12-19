@@ -191,6 +191,7 @@ private:
         auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
         std::array<char, 4096> buf{};
 
+        constexpr std::size_t kMaxOutputBytes = 16 * 1024 * 1024;
         for (;;) {
             auto now = std::chrono::steady_clock::now();
             if (now >= deadline) {
@@ -207,7 +208,10 @@ private:
             if (pr > 0) {
                 ssize_t n = ::read(fd, buf.data(), buf.size());
                 if (n > 0) {
-                    res.output.append(buf.data(), static_cast<std::size_t>(n));
+                    if (res.output.size() < kMaxOutputBytes) {
+                        std::size_t take = std::min(static_cast<std::size_t>(n), kMaxOutputBytes - res.output.size());
+                        res.output.append(buf.data(), take);
+                    }
                 } else if (n == 0) {
                     break;
                 } else if (errno != EAGAIN && errno != EINTR) {
@@ -222,7 +226,12 @@ private:
             if (wp == pid) {
                 for (;;) {
                     ssize_t n = ::read(fd, buf.data(), buf.size());
-                    if (n > 0) res.output.append(buf.data(), static_cast<std::size_t>(n));
+                    if (n > 0) {
+                        if (res.output.size() < kMaxOutputBytes) {
+                            std::size_t take = std::min(static_cast<std::size_t>(n), kMaxOutputBytes - res.output.size());
+                            res.output.append(buf.data(), take);
+                        }
+                    } else if (n < 0 && errno == EINTR) continue;
                     else break;
                 }
                 res.exit_code = WIFEXITED(status) ? WEXITSTATUS(status)

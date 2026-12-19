@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <mutex>
 #include <poll.h>
 #include <sstream>
 #include <string>
@@ -14,7 +15,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+static constexpr size_t ZPX_MAX_CAPTURE_BYTES = 16ULL * 1024ULL * 1024ULL;
+
 struct zpx_ledger {
+    std::mutex mu;
     sqlite3 *db = nullptr;
 };
 
@@ -66,11 +70,12 @@ void zpx_fnv1a64_hex(const void *data, size_t len, char out_hex[17]) {
 zpx_ledger_t *zpx_ledger_open(const char *db_path) {
     if (!db_path || !*db_path) return nullptr;
     auto *ledger = new zpx_ledger();
-    if (sqlite3_open(db_path, &ledger->db) != SQLITE_OK) {
+    if (sqlite3_open_v2(db_path, &ledger->db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE | SQLITE_OPEN_FULLMUTEX, nullptr) != SQLITE_OK) {
         if (ledger->db) sqlite3_close(ledger->db);
         delete ledger;
         return nullptr;
     }
+    sqlite3_busy_timeout(ledger->db, 5000);
     const char *init_sql =
         "PRAGMA journal_mode=WAL;"
         "PRAGMA synchronous=NORMAL;"
@@ -115,6 +120,7 @@ int zpx_ledger_record(
     const char *output_preview
 ) {
     if (!ledger || !ledger->db) return -1;
+    std::lock_guard<std::mutex> lock(ledger->mu);
     const char *sql =
         "INSERT INTO runs (ts_ms, plane, action_id, target_id, command, exit_code, duration_ms, output_hash, output_preview) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);";
@@ -141,6 +147,7 @@ int zpx_ledger_record(
 
 int64_t zpx_ledger_count(zpx_ledger_t *ledger, const char *plane_filter) {
     if (!ledger || !ledger->db) return -1;
+    std::lock_guard<std::mutex> lock(ledger->mu);
     const bool has_filter = (plane_filter && *plane_filter);
     const char *sql = has_filter
         ? "SELECT COUNT(*) FROM runs WHERE plane = ?;"
@@ -158,7 +165,9 @@ int64_t zpx_ledger_count(zpx_ledger_t *ledger, const char *plane_filter) {
 
 char *zpx_ledger_recent_json(zpx_ledger_t *ledger, const char *plane_filter, int limit) {
     if (!ledger || !ledger->db) return nullptr;
+    std::lock_guard<std::mutex> lock(ledger->mu);
     if (limit <= 0) limit = 25;
+    if (limit > 1000) limit = 1000;
     const bool has_filter = (plane_filter && *plane_filter);
     const char *sql = has_filter
         ? "SELECT id, ts_ms, plane, action_id, target_id, exit_code, duration_ms, output_hash, output_preview "
@@ -209,6 +218,8 @@ int zpx_exec_capture(const char *shell_cmd, int timeout_ms, zpx_exec_result_t *o
 
     int pipefd[2];
     if (pipe(pipefd) != 0) return -2;
+    fcntl(pipefd[0], F_SETFD, FD_CLOEXEC);
+    fcntl(pipefd[1], F_SETFD, FD_CLOEXEC);
 
     const auto t0 = std::chrono::steady_clock::now();
     pid_t pid = fork();
@@ -247,7 +258,10 @@ int zpx_exec_capture(const char *shell_cmd, int timeout_ms, zpx_exec_result_t *o
         if (pr > 0) {
             ssize_t n = read(pipefd[0], chunk, sizeof(chunk));
             if (n > 0) {
-                acc.append(chunk, static_cast<size_t>(n));
+                if (acc.size() < ZPX_MAX_CAPTURE_BYTES) {
+                    size_t take = std::min(static_cast<size_t>(n), ZPX_MAX_CAPTURE_BYTES - acc.size());
+                    acc.append(chunk, take);
+                }
             } else if (n == 0) {
                 done = true;
             }
@@ -256,8 +270,16 @@ int zpx_exec_capture(const char *shell_cmd, int timeout_ms, zpx_exec_result_t *o
         if (waitpid(pid, &status, WNOHANG) == pid) {
             for (;;) {
                 ssize_t n = read(pipefd[0], chunk, sizeof(chunk));
-                if (n <= 0) break;
-                acc.append(chunk, static_cast<size_t>(n));
+                if (n > 0) {
+                    if (acc.size() < ZPX_MAX_CAPTURE_BYTES) {
+                        size_t take = std::min(static_cast<size_t>(n), ZPX_MAX_CAPTURE_BYTES - acc.size());
+                        acc.append(chunk, take);
+                    }
+                } else if (n < 0 && errno == EINTR) {
+                    continue;
+                } else {
+                    break;
+                }
             }
             out->exit_code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
             done = true;
@@ -266,7 +288,7 @@ int zpx_exec_capture(const char *shell_cmd, int timeout_ms, zpx_exec_result_t *o
     close(pipefd[0]);
     if (out->timed_out) {
         int status = 0;
-        waitpid(pid, &status, 0);
+        while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {}
         out->exit_code = 124;
     }
     out->duration_ms = std::chrono::duration_cast<std::chrono::milliseconds>(

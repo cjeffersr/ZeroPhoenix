@@ -28,10 +28,9 @@ public:
         auto now = std::chrono::steady_clock::now();
         auto it = leases_.find(location_id);
         if (it != leases_.end()) {
-            if (it->second.workflow_id == workflow_id) {
-                it->second.expecting_reenum = false;
-                return it->second.epoch;
-            }
+            // Strict single-owner mutual exclusion: duplicate concurrent claims MUST be rejected
+            // even during expecting_reenum. Reclaiming a re-enumerating port requires presenting
+            // the exact fencing epoch via reclaim_after_reenumeration().
             if (it->second.expecting_reenum && now > it->second.reenum_deadline) {
                 std::uint64_t new_epoch = ++next_epoch_;
                 leases_[location_id] = UsbPortLease{workflow_id, new_epoch, false, {}};
