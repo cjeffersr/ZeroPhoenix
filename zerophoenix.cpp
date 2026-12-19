@@ -27,6 +27,7 @@
 #include <map>
 #include <set>
 #include <shared_mutex>
+#include <semaphore>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -56,6 +57,9 @@
 #else
 #include <pty.h>
 #endif
+#include "core/include/atomic_vfs_commit.hpp"
+#include "core/include/copilot_backpressure.hpp"
+#include "core/include/usb_topology_lock.hpp"
 
 // ===== include/core/telemetry.hpp =====
 
@@ -741,6 +745,12 @@ enum class IosGenieAction {
 
 class UsbDiagnostics {
 public:
+    // Shared monotonic USB port topology lease & re-enumeration fence.
+    [[nodiscard]] static zpx::hardening::UsbTopologyLock& topology_lock() {
+        static zpx::hardening::UsbTopologyLock lock;
+        return lock;
+    }
+
     // Detects installed USB, 3uTools, libimobiledevice, and Android diagnostic binaries.
     [[nodiscard]] static std::vector<DetectedUsbTool> detect_host_tools();
 
@@ -1510,6 +1520,8 @@ VirtualRootFS::VirtualRootFS(fs::path host_root, fs::path overlay_root)
       overlay_root_(fs::weakly_canonical(std::move(overlay_root))) {
     std::error_code ec;
     fs::create_directories(overlay_root_, ec);
+    (void)zpx::hardening::AtomicVfsCommitter::cleanup_orphan_tmps(host_root_);
+    (void)zpx::hardening::AtomicVfsCommitter::cleanup_orphan_tmps(overlay_root_);
 }
 
 bool VirtualRootFS::is_safe_contained(const fs::path& base, const fs::path& candidate) const {
@@ -1794,8 +1806,17 @@ bool VirtualRootFS::commit_to_host(
                 rollback_host();
                 return false;
             }
-            fs::copy_file(ov_p, host_p, fs::copy_options::overwrite_existing, ec);
-            if (ec) {
+            static zpx::hardening::AtomicVfsCommitter atomic_committer;
+            std::ifstream ov_ifs(ov_p, std::ios::binary);
+            if (!ov_ifs) {
+                rollback_host();
+                return false;
+            }
+            std::ostringstream ov_oss;
+            ov_oss << ov_ifs.rdbuf();
+            auto snap = zpx::hardening::AtomicVfsCommitter::capture_snapshot(host_p);
+            auto ares = atomic_committer.commit_atomic(host_p, snap, ov_oss.str());
+            if (!ares.ok) {
                 rollback_host();
                 return false;
             }
@@ -3074,6 +3095,49 @@ PtySession& PtySession::operator=(PtySession&& other) noexcept {
     return *this;
 }
 
+namespace {
+std::counting_semaphore<32>& zpx_pty_semaphore() {
+    static std::counting_semaphore<32> sem(32);
+    return sem;
+}
+std::mutex& zpx_pty_open_mutex() {
+    static std::mutex mu;
+    return mu;
+}
+struct ZpxPtyPermit {
+    bool held{false};
+    ZpxPtyPermit() {
+        zpx_pty_semaphore().acquire();
+        held = true;
+    }
+    ~ZpxPtyPermit() {
+        if (held) zpx_pty_semaphore().release();
+    }
+    ZpxPtyPermit(const ZpxPtyPermit&) = delete;
+    ZpxPtyPermit& operator=(const ZpxPtyPermit&) = delete;
+};
+pid_t zpx_hardened_forkpty(int* master_fd, struct winsize* ws) {
+    for (int attempt = 0; attempt < 8; ++attempt) {
+        pid_t pid = -1;
+        int saved_errno = 0;
+        {
+            std::lock_guard<std::mutex> lk(zpx_pty_open_mutex());
+            pid = forkpty(master_fd, nullptr, nullptr, ws);
+            saved_errno = errno;
+        }
+        if (pid >= 0) return pid;
+        if (saved_errno == ENXIO || saved_errno == EAGAIN || saved_errno == EBUSY) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10 << attempt));
+            continue;
+        }
+        errno = saved_errno;
+        return -1;
+    }
+    errno = ENXIO;
+    return -1;
+}
+} // namespace
+
 bool PtySession::open(
     std::string_view actor,
     const vroot::VirtualRootFS& vroot,
@@ -3106,7 +3170,7 @@ bool PtySession::open(
 #else
     int fd = -1;
     struct winsize ws{24, 100, 0, 0};
-    pid_t pid = forkpty(&fd, nullptr, nullptr, &ws);
+    pid_t pid = zpx_hardened_forkpty(&fd, &ws);
     if (pid < 0) {
         return false;
     }
@@ -3292,9 +3356,10 @@ PtyExecResult TerminalPTY::run_argv(
     (void)timeout_ms; (void)argv; (void)envp; (void)resolved_candidates;
     return {true, false, -1, "", "PTY/forkpty disabled by iOS App Sandbox"};
 #else
+    ZpxPtyPermit pty_permit;
     int master_fd = -1;
     struct winsize ws{24, 100, 0, 0};
-    pid_t pid = forkpty(&master_fd, nullptr, nullptr, &ws);
+    pid_t pid = zpx_hardened_forkpty(&master_fd, &ws);
     if (pid < 0) {
         return {true, false, -1, std::string("forkpty failed: ") + std::strerror(errno), auth.reason};
     }
@@ -3348,9 +3413,10 @@ PtyExecResult TerminalPTY::run_command(
     (void)timeout_ms; (void)sh_bin; (void)argv_sh; (void)envp;
     return {true, false, -1, "", "PTY/forkpty disabled by iOS App Sandbox"};
 #else
+    ZpxPtyPermit pty_permit;
     int master_fd = -1;
     struct winsize ws{24, 100, 0, 0};
-    pid_t pid = forkpty(&master_fd, nullptr, nullptr, &ws);
+    pid_t pid = zpx_hardened_forkpty(&master_fd, &ws);
     if (pid < 0) {
         return {true, false, -1, std::string("forkpty failed: ") + std::strerror(errno), auth.reason};
     }
@@ -7748,6 +7814,13 @@ ToolCallResponse CopilotBridge::dispatch(const ToolCallRequest& req) {
     core::ScopedSpan span(metrics_, ok_flag);
 
     auto finish = [&](ToolCallResponse resp) {
+        auto guard = zpx::hardening::CopilotBackpressureGuard::evaluate(resp.payload, true, 256);
+        if (guard.rejected_memory_pressure) {
+            resp.ok = false;
+            resp.payload = guard.reason;
+        } else if (guard.was_sliced && !guard.bounded_payload.empty()) {
+            resp.payload = guard.bounded_payload;
+        }
         ok_flag = resp.ok;
         record_event(req.tool_name, resp.ok, resp.payload);
         return resp;

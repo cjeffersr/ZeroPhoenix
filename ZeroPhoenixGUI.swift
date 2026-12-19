@@ -2997,20 +2997,26 @@ struct RunLedgerEntry: Identifiable, Codable, Sendable {
 final class RunLedgerStore: @unchecked Sendable {
     private let lock = NSLock()
     private var db: OpaquePointer?
+    private var writeCount: Int = 0
     let dbPath: String
+    let blobsDir: URL
 
     init() {
         let appSup = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
         let dir = appSup.appendingPathComponent("ZeroPhoenix", isDirectory: true)
+        let blobs = dir.appendingPathComponent("blobs", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: blobs, withIntermediateDirectories: true)
         self.dbPath = dir.appendingPathComponent("run_ledger.sqlite").path
+        self.blobsDir = blobs
         openAndInit()
     }
 
     deinit {
         lock.withLock {
             if let db = db {
+                sqlite3_wal_checkpoint_v2(db, nil, SQLITE_CHECKPOINT_TRUNCATE, nil, nil)
                 sqlite3_close(db)
                 self.db = nil
             }
@@ -3025,9 +3031,11 @@ final class RunLedgerStore: @unchecked Sendable {
                 return
             }
             self.db = handle
+            sqlite3_busy_timeout(handle, 5000)
             let sql = """
             PRAGMA journal_mode=WAL;
             PRAGMA synchronous=NORMAL;
+            PRAGMA wal_autocheckpoint=0;
             CREATE TABLE IF NOT EXISTS runs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 ts_ms INTEGER NOT NULL,
@@ -3073,7 +3081,16 @@ final class RunLedgerStore: @unchecked Sendable {
             .replacingOccurrences(of: "\n", with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .prefix(240)
-        let clippedFull = fullOutput.count > 250_000 ? String(fullOutput.prefix(250_000)) + "\n…[truncated at 250KB]" : fullOutput
+        let storedFull: String
+        if fullOutput.utf8.count > 65_536 {
+            let blobURL = blobsDir.appendingPathComponent("\(hash).blob")
+            if !FileManager.default.fileExists(atPath: blobURL.path) {
+                try? fullOutput.write(to: blobURL, atomically: true, encoding: .utf8)
+            }
+            storedFull = "blob:\(blobURL.path)"
+        } else {
+            storedFull = fullOutput
+        }
 
         lock.withLock {
             guard let db = db else { return }
@@ -3095,8 +3112,12 @@ final class RunLedgerStore: @unchecked Sendable {
             sqlite3_bind_int64(stmt, 7, Int64(durationMs))
             sqlite3_bind_text(stmt, 8, (hash as NSString).utf8String, -1, transient)
             sqlite3_bind_text(stmt, 9, (String(preview) as NSString).utf8String, -1, transient)
-            sqlite3_bind_text(stmt, 10, (clippedFull as NSString).utf8String, -1, transient)
+            sqlite3_bind_text(stmt, 10, (storedFull as NSString).utf8String, -1, transient)
             _ = sqlite3_step(stmt)
+            writeCount += 1
+            if writeCount % 250 == 0 {
+                sqlite3_wal_checkpoint_v2(db, nil, SQLITE_CHECKPOINT_RESTART, nil, nil)
+            }
         }
     }
 
@@ -3169,6 +3190,69 @@ final class RunLedgerStore: @unchecked Sendable {
     }
 }
 
+final class USBTopologyFence: @unchecked Sendable {
+    private struct PortLease {
+        var workflowId: String
+        var epoch: UInt64
+        var expectingReenum: Bool
+        var reenumDeadline: DispatchTime
+    }
+
+    static let shared = USBTopologyFence()
+    private let lock = NSLock()
+    private var nextEpoch: UInt64 = 0
+    private var leases: [UInt64: PortLease] = [:]
+
+    func tryClaimPort(locationId: UInt64, workflowId: String) -> UInt64? {
+        lock.withLock {
+            let now = DispatchTime.now()
+            if var existing = leases[locationId] {
+                if existing.workflowId == workflowId {
+                    existing.expectingReenum = false
+                    leases[locationId] = existing
+                    return existing.epoch
+                }
+                if existing.expectingReenum && now > existing.reenumDeadline {
+                    nextEpoch &+= 1
+                    leases[locationId] = PortLease(workflowId: workflowId, epoch: nextEpoch, expectingReenum: false, reenumDeadline: now)
+                    return nextEpoch
+                }
+                return nil
+            }
+            nextEpoch &+= 1
+            leases[locationId] = PortLease(workflowId: workflowId, epoch: nextEpoch, expectingReenum: false, reenumDeadline: now)
+            return nextEpoch
+        }
+    }
+
+    func expectReenumeration(locationId: UInt64, workflowId: String, epoch: UInt64, timeoutMs: Int) -> Bool {
+        lock.withLock {
+            guard var existing = leases[locationId], existing.workflowId == workflowId, existing.epoch == epoch else {
+                return false
+            }
+            existing.expectingReenum = true
+            existing.reenumDeadline = .now() + .milliseconds(timeoutMs)
+            leases[locationId] = existing
+            return true
+        }
+    }
+
+    func isExpectedDisconnect(locationId: UInt64) -> Bool {
+        lock.withLock {
+            guard let existing = leases[locationId], existing.expectingReenum else { return false }
+            return DispatchTime.now() <= existing.reenumDeadline
+        }
+    }
+
+    func releasePort(locationId: UInt64, workflowId: String, epoch: UInt64) {
+        lock.withLock {
+            if let existing = leases[locationId], existing.workflowId == workflowId, existing.epoch == epoch {
+                leases.removeValue(forKey: locationId)
+            }
+        }
+    }
+}
+
 final class IOKitUSBHotplugMonitor: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.zerophoenix.iokit.usb", qos: .utility)
     private var notifyPort: IONotificationPortRef?
@@ -3176,9 +3260,11 @@ final class IOKitUSBHotplugMonitor: @unchecked Sendable {
     private var removedIterator: io_iterator_t = 0
     private var debounceWork: DispatchWorkItem?
     private let onEvent: @Sendable (String) -> Void
+    private let topologyFence: USBTopologyFence
     private var isStarted = false
 
-    init(onEvent: @escaping @Sendable (String) -> Void) {
+    init(topologyFence: USBTopologyFence = .shared, onEvent: @escaping @Sendable (String) -> Void) {
+        self.topologyFence = topologyFence
         self.onEvent = onEvent
     }
 
@@ -3194,27 +3280,29 @@ final class IOKitUSBHotplugMonitor: @unchecked Sendable {
         let addedCallback: IOServiceMatchingCallback = { refcon, iterator in
             guard let refcon = refcon else { return }
             let monitor = Unmanaged<IOKitUSBHotplugMonitor>.fromOpaque(refcon).takeUnretainedValue()
-            let count = IOKitUSBHotplugMonitor.drainIterator(iterator)
-            if count > 0 { monitor.scheduleNotification("attached") }
+            let locations = IOKitUSBHotplugMonitor.drainIteratorLocations(iterator)
+            if !locations.isEmpty { monitor.scheduleNotification("attached") }
         }
 
         let removedCallback: IOServiceMatchingCallback = { refcon, iterator in
             guard let refcon = refcon else { return }
             let monitor = Unmanaged<IOKitUSBHotplugMonitor>.fromOpaque(refcon).takeUnretainedValue()
-            let count = IOKitUSBHotplugMonitor.drainIterator(iterator)
-            if count > 0 { monitor.scheduleNotification("detached") }
+            let locations = IOKitUSBHotplugMonitor.drainIteratorLocations(iterator)
+            guard !locations.isEmpty else { return }
+            let allExpected = locations.allSatisfy { monitor.topologyFence.isExpectedDisconnect(locationId: $0) }
+            monitor.scheduleNotification(allExpected ? "detached_expected" : "detached")
         }
 
         let matchAdd = IOServiceMatching("IOUSBHostDevice")
         let kr1 = IOServiceAddMatchingNotification(port, kIOFirstMatchNotification, matchAdd, addedCallback, ctx, &addedIterator)
         if kr1 == KERN_SUCCESS {
-            _ = Self.drainIterator(addedIterator)
+            _ = Self.drainIteratorLocations(addedIterator)
         }
 
         let matchRem = IOServiceMatching("IOUSBHostDevice")
         let kr2 = IOServiceAddMatchingNotification(port, kIOTerminatedNotification, matchRem, removedCallback, ctx, &removedIterator)
         if kr2 == KERN_SUCCESS {
-            _ = Self.drainIterator(removedIterator)
+            _ = Self.drainIteratorLocations(removedIterator)
         }
 
         isStarted = (kr1 == KERN_SUCCESS || kr2 == KERN_SUCCESS)
@@ -3243,13 +3331,17 @@ final class IOKitUSBHotplugMonitor: @unchecked Sendable {
         stop()
     }
 
-    private static func drainIterator(_ iterator: io_iterator_t) -> Int {
-        var count = 0
+    private static func drainIteratorLocations(_ iterator: io_iterator_t) -> [UInt64] {
+        var locations: [UInt64] = []
         while case let service = IOIteratorNext(iterator), service != 0 {
-            count += 1
+            var loc: UInt64 = 0
+            if let cfVal = IORegistryEntryCreateCFProperty(service, "locationID" as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue() as? NSNumber {
+                loc = cfVal.uint64Value
+            }
+            locations.append(loc)
             IOObjectRelease(service)
         }
-        return count
+        return locations
     }
 
     private func scheduleNotification(_ eventKind: String) {
