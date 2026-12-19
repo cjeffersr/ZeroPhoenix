@@ -51,7 +51,7 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
     case cdt = "Eclipse CDT / Codan"
     case ios = "Apple iOS & Activation"
     case iosDeep = "iOS Deep Service & Lockdown"
-    case factory = "Factory & Recovery"
+    case factory = "iOS Factory & Recovery"
     case androidDeep = "Android Deep ADB & System"
     case omni = "OmniDiag & Rescue"
     case usb = "USB & Hardware Bus"
@@ -144,7 +144,7 @@ enum ZpxCategory: String, CaseIterable, Identifiable {
         case .cdt: return "C/C++ preprocessing, symbol indexing & Codan static analysis"
         case .ios: return "Live iOS activation, pairing, device info, battery, apps & plist parsers"
         case .iosDeep: return "iOS lockdown domains (battery, disk, carrier, MDM, FairPlay), IPA install/remove & GPS"
-        case .factory: return "iOS & Android factory diagnostics, recovery/EDL/bootloader reboots, backups, slots & wipes"
+        case .factory: return "iOS factory diagnostics, recovery mode, reboots, backups, crash logs & provisioning"
         case .androidDeep: return "Deep ADB telemetry, kernel/ABI/RAM/thermal dumps, APK install, pull/push & wireless ADB"
         case .omni: return "OmniRescueCpp v4.1.0 hardware/firmware rescue, ISP, Firehose, PIT & ADB/Fastboot"
         case .usb: return "macOS/Linux USB bus enumeration, allowlist policy & tool detection"
@@ -959,7 +959,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Action", arg1Placeholder: "screenshot",
         arg2Label: "Output PNG Path", arg2Placeholder: "/tmp/ios_screenshot.png", defaultArg1: "screenshot", defaultArg2: "/tmp/ios_screenshot.png", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_getprop", category: .factory, backend: .adb, title: "Android Factory: Dump Build & Hardware Props",
+        id: "factory.adb_getprop", category: .androidDeep, backend: .adb, title: "Android Factory: Dump Build & Hardware Props",
         toolName: "adb",
         actionFlow: "Executes adb shell getprop",
         expectedOutcome: "Dumps all ro.product.*, ro.boot.*, baseband, AVB & factory build properties",
@@ -967,7 +967,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "shell getprop",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell getprop", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_battery", category: .factory, backend: .adb, title: "Android Factory: Battery & Charging Telemetry",
+        id: "factory.adb_battery", category: .androidDeep, backend: .adb, title: "Android Factory: Battery & Charging Telemetry",
         toolName: "adb",
         actionFlow: "Executes adb shell dumpsys battery",
         expectedOutcome: "Outputs live voltage, temperature, charge counter, health & AC/USB status",
@@ -975,7 +975,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "shell dumpsys battery",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell dumpsys battery", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_packages", category: .factory, backend: .adb, title: "Android Factory: List 3rd-Party Packages",
+        id: "factory.adb_packages", category: .androidDeep, backend: .adb, title: "Android Factory: List 3rd-Party Packages",
         toolName: "adb",
         actionFlow: "Executes adb shell cmd package list packages -3",
         expectedOutcome: "Lists all user-installed packages for debloat or stalkerware audit",
@@ -983,7 +983,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "shell cmd package list packages -3",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell cmd package list packages -3", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_reboot_recovery", category: .factory, backend: .adb, title: "Android Factory: Reboot to Recovery Mode",
+        id: "factory.adb_reboot_recovery", category: .androidDeep, backend: .adb, title: "Android Factory: Reboot to Recovery Mode",
         toolName: "adb",
         actionFlow: "Executes adb reboot recovery",
         expectedOutcome: "Reboots Android device into Recovery Mode (factory wipe / OTA sideload)",
@@ -991,7 +991,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "reboot recovery",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "reboot recovery", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_reboot_bootloader", category: .factory, backend: .adb, title: "Android Factory: Reboot to Bootloader / Fastboot",
+        id: "factory.adb_reboot_bootloader", category: .androidDeep, backend: .adb, title: "Android Factory: Reboot to Bootloader / Fastboot",
         toolName: "adb",
         actionFlow: "Executes adb reboot bootloader",
         expectedOutcome: "Reboots Android device directly into Fastboot bootloader mode",
@@ -999,7 +999,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "reboot bootloader",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "reboot bootloader", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_reboot_edl", category: .factory, backend: .adb, title: "Android Factory: Reboot to Qualcomm EDL (9008)",
+        id: "factory.adb_reboot_edl", category: .androidDeep, backend: .adb, title: "Android Factory: Reboot to Qualcomm EDL (9008)",
         toolName: "adb",
         actionFlow: "Executes adb reboot edl",
         expectedOutcome: "Reboots supported Qualcomm devices into Emergency Download (QDLoader 9008) mode",
@@ -1007,7 +1007,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "reboot edl",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "reboot edl", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_sideload", category: .factory, backend: .adb, title: "Android Factory: Sideload OTA / Factory Zip",
+        id: "factory.adb_sideload", category: .androidDeep, backend: .adb, title: "Android Factory: Sideload OTA / Factory Zip",
         toolName: "adb",
         actionFlow: "Executes adb sideload <ota.zip>",
         expectedOutcome: "Streams signed OTA or factory update package to device in ADB sideload mode",
@@ -1015,7 +1015,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments (sideload /path/to/ota.zip)", arg1Placeholder: "sideload /path/to/ota.zip",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "sideload ", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.fb_getvar_all", category: .factory, backend: .fastboot, title: "Fastboot Factory: Dump All Variables (getvar all)",
+        id: "factory.fb_getvar_all", category: .omni, backend: .fastboot, title: "Fastboot Factory: Dump All Variables (getvar all)",
         toolName: "fastboot",
         actionFlow: "Executes fastboot getvar all",
         expectedOutcome: "Dumps bootloader version, lock state, active slot, serial, partitions & ARB index",
@@ -1023,7 +1023,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Fastboot Arguments", arg1Placeholder: "getvar all",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "getvar all", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.fb_oem_info", category: .factory, backend: .fastboot, title: "Fastboot Factory: OEM Device & Lock Info",
+        id: "factory.fb_oem_info", category: .omni, backend: .fastboot, title: "Fastboot Factory: OEM Device & Lock Info",
         toolName: "fastboot",
         actionFlow: "Executes fastboot oem device-info",
         expectedOutcome: "Reports bootloader unlocked, critical-unlocked, charger screen & tamper flags",
@@ -1031,7 +1031,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Fastboot Arguments", arg1Placeholder: "oem device-info",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "oem device-info", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.fb_set_slot", category: .factory, backend: .fastboot, title: "Fastboot Factory: Switch Active A/B Slot",
+        id: "factory.fb_set_slot", category: .omni, backend: .fastboot, title: "Fastboot Factory: Switch Active A/B Slot",
         toolName: "fastboot",
         actionFlow: "Executes fastboot set_active <a|b>",
         expectedOutcome: "Switches active A/B seamless update slot to recover from bad OTA bootloop",
@@ -1039,7 +1039,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Fastboot Arguments (set_active a | b)", arg1Placeholder: "set_active a",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "set_active a", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.fb_wipe", category: .factory, backend: .fastboot, title: "Fastboot Factory: Wipe Userdata & Cache (-w)",
+        id: "factory.fb_wipe", category: .omni, backend: .fastboot, title: "Fastboot Factory: Wipe Userdata & Cache (-w)",
         toolName: "fastboot",
         actionFlow: "Executes fastboot -w",
         expectedOutcome: "Performs factory erase of userdata and cache partitions in Fastboot",
@@ -1047,7 +1047,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Fastboot Arguments", arg1Placeholder: "-w",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "-w", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.fb_reboot", category: .factory, backend: .fastboot, title: "Fastboot Factory: Reboot System / Fastbootd",
+        id: "factory.fb_reboot", category: .omni, backend: .fastboot, title: "Fastboot Factory: Reboot System / Fastbootd",
         toolName: "fastboot",
         actionFlow: "Executes fastboot reboot [fastboot|recovery|bootloader]",
         expectedOutcome: "Reboots device out of Fastboot into Android OS, userspace fastbootd, or Recovery",
@@ -1055,7 +1055,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Fastboot Arguments (reboot | reboot fastboot | reboot recovery)", arg1Placeholder: "reboot",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "reboot", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.omni_setup_host", category: .factory, backend: .omnirescue, title: "OmniRescue: Host USB / IOKit / udev Setup",
+        id: "factory.omni_setup_host", category: .omni, backend: .omnirescue, title: "OmniRescue: Host USB / IOKit / udev Setup",
         toolName: "setup-host",
         actionFlow: "Runs omnirescue setup-host",
         expectedOutcome: "Prints macOS IOKit, Linux udev, and WinUSB host driver setup instructions",
@@ -1063,7 +1063,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Extra Options", arg1Placeholder: "(none)",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.omni_verify_loader", category: .factory, backend: .omnirescue, title: "OmniRescue: Verify Loader SHA-256/512",
+        id: "factory.omni_verify_loader", category: .omni, backend: .omnirescue, title: "OmniRescue: Verify Loader SHA-256/512",
         toolName: "verify-loader",
         actionFlow: "Runs omnirescue verify-loader <file> [expected_sha256]",
         expectedOutcome: "Computes SHA-256/512 digest of Firehose/factory loader and quarantines on mismatch",
@@ -1103,7 +1103,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Shell Command", arg1Placeholder: "idevicebtlogger",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "idevicebtlogger & pid=$!; sleep 5; kill $pid 2>/dev/null || true", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_bugreport", category: .factory, backend: .adb, title: "Android Factory: Full Bugreport Zip",
+        id: "factory.adb_bugreport", category: .androidDeep, backend: .adb, title: "Android Factory: Full Bugreport Zip",
         toolName: "adb",
         actionFlow: "Executes adb bugreport /tmp/android_bugreport.zip",
         expectedOutcome: "Generates complete Android factory diagnostic bugreport archive",
@@ -1111,7 +1111,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "bugreport /tmp/android_bugreport.zip",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "bugreport /tmp/android_bugreport.zip", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_logcat", category: .factory, backend: .adb, title: "Android Factory: Dump Logcat (Last 200 Lines)",
+        id: "factory.adb_logcat", category: .androidDeep, backend: .adb, title: "Android Factory: Dump Logcat (Last 200 Lines)",
         toolName: "adb",
         actionFlow: "Executes adb logcat -d -t 200",
         expectedOutcome: "Dumps the most recent 200 Android system/crash logcat entries",
@@ -1119,7 +1119,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "logcat -d -t 200",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "logcat -d -t 200", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_screencap", category: .factory, backend: .shell, title: "Android Factory: Capture Screen PNG",
+        id: "factory.adb_screencap", category: .androidDeep, backend: .shell, title: "Android Factory: Capture Screen PNG",
         toolName: "adb screencap",
         actionFlow: "Executes adb exec-out screencap -p > /tmp/android_screen.png",
         expectedOutcome: "Saves live Android display screenshot to /tmp/android_screen.png",
@@ -1127,7 +1127,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Shell Command", arg1Placeholder: "adb exec-out screencap -p > /tmp/android_screen.png",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "adb exec-out screencap -p > /tmp/android_screen.png && ls -lh /tmp/android_screen.png", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_df", category: .factory, backend: .adb, title: "Android Factory: Partition & Storage Usage",
+        id: "factory.adb_df", category: .androidDeep, backend: .adb, title: "Android Factory: Partition & Storage Usage",
         toolName: "adb",
         actionFlow: "Executes adb shell df -h",
         expectedOutcome: "Lists mounted Android partitions, sizes, and free capacity",
@@ -1135,7 +1135,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "ADB Arguments", arg1Placeholder: "shell df -h",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "shell df -h", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.adb_selinux", category: .factory, backend: .shell, title: "Android Factory: SELinux & Verified Boot State",
+        id: "factory.adb_selinux", category: .androidDeep, backend: .shell, title: "Android Factory: SELinux & Verified Boot State",
         toolName: "adb selinux/avb",
         actionFlow: "Queries getenforce, ro.boot.verifiedbootstate, and ro.boot.flash.locked",
         expectedOutcome: "Reports SELinux mode, AVB verified boot color, and bootloader lock state",
@@ -1143,7 +1143,7 @@ let kZpxTools: [ZpxToolSpec] = [
         arg1Label: "Shell Command", arg1Placeholder: "adb shell getenforce",
         arg2Label: nil, arg2Placeholder: nil, defaultArg1: "echo -n 'SELinux: '; adb shell getenforce; echo -n 'VerifiedBoot: '; adb shell getprop ro.boot.verifiedbootstate; echo -n 'FlashLocked: '; adb shell getprop ro.boot.flash.locked", defaultArg2: "", pickerMode: .none),
     ZpxToolSpec(
-        id: "factory.fb_flash", category: .factory, backend: .fastboot, title: "Fastboot Factory: Flash Partition Image",
+        id: "factory.fb_flash", category: .omni, backend: .fastboot, title: "Fastboot Factory: Flash Partition Image",
         toolName: "fastboot",
         actionFlow: "Executes fastboot flash <partition> <image.img>",
         expectedOutcome: "Flashes raw/sparse partition image (boot, vbmeta, recovery, system) in Fastboot",
@@ -2702,22 +2702,23 @@ struct QuickBarItem: Identifiable {
     let icon: String
     let toolId: String
     let autoRun: Bool
+    let planes: Set<ZpxWorkspacePlane>
 }
 
 let kQuickBarItems: [QuickBarItem] = [
-    QuickBarItem(id: "qb.ai", label: "AI Goal", icon: "sparkles", toolId: "auto", autoRun: false),
-    QuickBarItem(id: "qb.omni_status", label: "Omni Status", icon: "wrench.and.screwdriver", toolId: "omni.status", autoRun: true),
-    QuickBarItem(id: "qb.adb", label: "ADB Devices", icon: "candybarphone", toolId: "omni.adb_devices", autoRun: true),
-    QuickBarItem(id: "qb.fastboot", label: "Fastboot", icon: "bolt.horizontal.circle", toolId: "omni.fastboot_devices", autoRun: true),
-    QuickBarItem(id: "qb.activate", label: "Activate iOS", icon: "iphone.radiowaves.left.and.right", toolId: "ios.activate", autoRun: true),
-    QuickBarItem(id: "qb.actstate", label: "Act. State", icon: "checkmark.seal", toolId: "ios.activation_state", autoRun: true),
-    QuickBarItem(id: "qb.pair", label: "Pair iOS", icon: "link.badge.plus", toolId: "ios.pair", autoRun: true),
-    QuickBarItem(id: "qb.usb", label: "USB Scan", icon: "cable.connector", toolId: "usb.scan_bus", autoRun: true),
-    QuickBarItem(id: "qb.ingest", label: "Ingest Dir", icon: "folder.badge.plus", toolId: "cpg.ingest_dir", autoRun: true),
-    QuickBarItem(id: "qb.hotspots", label: "Hotspots", icon: "flame", toolId: "cpg.hotspots", autoRun: true),
-    QuickBarItem(id: "qb.secrets", label: "Secrets", icon: "key", toolId: "sec.secrets", autoRun: true),
-    QuickBarItem(id: "qb.disasm", label: "x86 Disasm", icon: "cpu", toolId: "disasm.x86", autoRun: true),
-    QuickBarItem(id: "qb.audit", label: "Audit Log", icon: "doc.text.magnifyingglass", toolId: "audit.json", autoRun: true)
+    QuickBarItem(id: "qb.ai", label: "AI Goal", icon: "sparkles", toolId: "auto", autoRun: false, planes: [.all, .ios, .android, .macos, .security, .dev]),
+    QuickBarItem(id: "qb.activate", label: "Activate iOS", icon: "iphone.radiowaves.left.and.right", toolId: "ios.activate", autoRun: true, planes: [.all, .ios]),
+    QuickBarItem(id: "qb.actstate", label: "Act. State", icon: "checkmark.seal", toolId: "ios.activation_state", autoRun: true, planes: [.ios]),
+    QuickBarItem(id: "qb.pair", label: "Pair iOS", icon: "link.badge.plus", toolId: "ios.pair", autoRun: true, planes: [.ios]),
+    QuickBarItem(id: "qb.omni_status", label: "Omni Status", icon: "wrench.and.screwdriver", toolId: "omni.status", autoRun: true, planes: [.android]),
+    QuickBarItem(id: "qb.adb", label: "ADB Devices", icon: "candybarphone", toolId: "omni.adb_devices", autoRun: true, planes: [.all, .android]),
+    QuickBarItem(id: "qb.fastboot", label: "Fastboot", icon: "bolt.horizontal.circle", toolId: "omni.fastboot_devices", autoRun: true, planes: [.android]),
+    QuickBarItem(id: "qb.usb", label: "USB Scan", icon: "cable.connector", toolId: "usb.scan_bus", autoRun: true, planes: [.all, .ios, .android, .macos]),
+    QuickBarItem(id: "qb.ingest", label: "Ingest Dir", icon: "folder.badge.plus", toolId: "cpg.ingest_dir", autoRun: true, planes: [.dev]),
+    QuickBarItem(id: "qb.hotspots", label: "Hotspots", icon: "flame", toolId: "cpg.hotspots", autoRun: true, planes: [.dev]),
+    QuickBarItem(id: "qb.secrets", label: "Secrets", icon: "key", toolId: "sec.secrets", autoRun: true, planes: [.all, .security]),
+    QuickBarItem(id: "qb.disasm", label: "x86 Disasm", icon: "cpu", toolId: "disasm.x86", autoRun: true, planes: [.security, .dev]),
+    QuickBarItem(id: "qb.audit", label: "Audit Log", icon: "doc.text.magnifyingglass", toolId: "audit.json", autoRun: true, planes: [.all, .macos, .security, .dev])
 ]
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -4025,7 +4026,7 @@ final class ZeroPhoenixRunner: ObservableObject {
     @Published var arg1: String = "diagnostics_all"
     @Published var arg2: String = ""
     @Published var instantCommand: String = ""
-    @Published var outputText: String = "ZeroPhoenix Command Deck ready — \(kZpxTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems + full live host binary discovery (Unrestricted Host Mode active)."
+    @Published var outputText: String = "ZeroPhoenix v3.0 Command Deck ready — \(kZpxTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems + full live host binary discovery (Unrestricted Host Mode active)."
     @Published var previousOutputText: String = ""
     @Published var outputViewMode: OutputViewMode = .raw
     @Published var structuredFilter: String = ""
@@ -4179,7 +4180,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         reloadLedger()
         startUSBHotplugMonitor()
         reloadPlugins()
-        self.outputText = "ZeroPhoenix v2.0 Command Deck ready — \(allTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems · \(allCombos.count) Combo Pipelines · \(hostBinaries.count) live host binaries (Unrestricted Mode ON)."
+        self.outputText = "ZeroPhoenix v3.0 Command Deck ready — \(allTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems · \(allCombos.count) Combo Pipelines · scanning host binaries… (Unrestricted Mode ON)."
     }
 
     private var userCombosURL: URL {
@@ -4299,7 +4300,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         let ptDir = platformToolsDir
         DispatchQueue.global(qos: .utility).async {
             let cmd = """
-            PATH="\(ptDir):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+            PATH="\(ptDir):/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/Library/Apple/usr/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
             LOAD=$(sysctl -n vm.loadavg 2>/dev/null | awk '{print $2}')
             DISK=$(df -H / 2>/dev/null | awk 'NR==2 {print $4}')
             IOS=$(idevice_id -l 2>/dev/null | grep -c . || true)
@@ -4331,7 +4332,7 @@ final class ZeroPhoenixRunner: ObservableObject {
         let ptDir = platformToolsDir
         DispatchQueue.global(qos: .utility).async {
             let cmd = """
-            PATH="\(ptDir):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+            PATH="\(ptDir):/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/Library/Apple/usr/bin:$HOME/.local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
             if command -v idevice_id >/dev/null 2>&1; then
                 for u in $(idevice_id -l 2>/dev/null); do
                     [ -z "$u" ] && continue
@@ -4650,7 +4651,8 @@ final class ZeroPhoenixRunner: ObservableObject {
                 break
             }
         }
-        prefixes.append(contentsOf: ["/Users/grey/Desktop/ZeroPhoenix/.venv/bin", ptDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"])
+        let userLocalBin = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin").path
+        prefixes.append(contentsOf: ["/Users/grey/Desktop/ZeroPhoenix/.venv/bin", ptDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/Library/Apple/usr/bin", userLocalBin])
         let currentPath = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = prefixes.joined(separator: ":") + ":" + currentPath
         env["ZPX_UNRESTRICTED"] = unres ? "1" : "0"
@@ -5067,16 +5069,25 @@ final class ZeroPhoenixRunner: ObservableObject {
     }
 
     func scanHostBinaries() {
-        let dirs = [
+        let userLocalBin = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin").path
+        var dirs: [String] = []
+        if let binDir = Bundle.main.executableURL?.deletingLastPathComponent().path {
+            dirs.append(binDir)
+        }
+        dirs.append(contentsOf: [
+            "/Users/grey/Desktop/ZeroPhoenix/.venv/bin",
+            platformToolsDir,
             "/opt/homebrew/bin",
             "/opt/homebrew/sbin",
             "/usr/local/bin",
+            "/Applications/Xcode.app/Contents/Developer/usr/bin",
+            "/Library/Apple/usr/bin",
+            userLocalBin,
             "/usr/bin",
             "/bin",
             "/usr/sbin",
-            "/sbin",
-            platformToolsDir
-        ]
+            "/sbin"
+        ])
         Task.detached(priority: .utility) {
             let fm = FileManager.default
             var seen = Set<String>()
@@ -5096,6 +5107,9 @@ final class ZeroPhoenixRunner: ObservableObject {
             let finalItems = items
             await MainActor.run {
                 self.hostBinaries = finalItems
+                if self.outputText.hasPrefix("ZeroPhoenix v3.0 Command Deck ready") {
+                    self.outputText = "ZeroPhoenix v3.0 Command Deck ready — \(self.allTools.count) curated actions across \(ZpxCategory.allCases.count) subsystems · \(self.allCombos.count) Combo Pipelines · \(finalItems.count) live host binaries (Unrestricted Mode \(self.unrestrictedMode ? "ON" : "OFF"))."
+                }
             }
         }
     }
@@ -5262,7 +5276,8 @@ final class ZeroPhoenixRunner: ObservableObject {
         var pathParts: [String] = []
         if let resPath = Bundle.main.resourcePath { pathParts.append(resPath) }
         if let binDir = Bundle.main.executableURL?.deletingLastPathComponent().path { pathParts.append(binDir) }
-        pathParts.append(contentsOf: ["/Users/grey/Desktop/ZeroPhoenix/.venv/bin", platformToolsDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin"])
+        let userLocalBin = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".local/bin").path
+        pathParts.append(contentsOf: ["/Users/grey/Desktop/ZeroPhoenix/.venv/bin", platformToolsDir, "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin", "/Library/Apple/usr/bin", userLocalBin])
         let envPrefix = "PATH=\"\(pathParts.joined(separator: ":")):$PATH\" "
         switch selectedTool.backend {
         case .zerophoenix:
@@ -6817,7 +6832,7 @@ struct ContentView: View {
                 .padding(.horizontal, 8)
                 .padding(.vertical, 7)
             }
-            .frame(width: 240)
+            .frame(width: 262)
             .background(t.bgSidebar)
 
             Rectangle().fill(t.border.opacity(0.7)).frame(width: 1)
@@ -7015,7 +7030,7 @@ struct ContentView: View {
                 // Quick-Click High-Frequency Strip
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        ForEach(kQuickBarItems) { item in
+                        ForEach(kQuickBarItems.filter { $0.planes.contains(runner.activePlane) }) { item in
                             let isCurrent = runner.selectedTool.id == item.toolId
                             Button {
                                 runner.triggerQuickBar(item)
@@ -7183,15 +7198,28 @@ struct ContentView: View {
                             .font(.caption)
                         }
                     }
-                    TextEditor(text: $runner.arg1)
-                        .font(.system(size: 12, design: .monospaced))
-                        .scrollContentBackground(.hidden)
-                        .padding(6)
-                        .background(t.bgSurface)
-                        .foregroundStyle(t.textPrimary)
-                        .frame(minHeight: 48, maxHeight: 82)
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
-                        .cornerRadius(8)
+                    if !runner.arg1.contains("\n") && runner.selectedTool.category != .ai && runner.arg1.count < 120 {
+                        TextField(runner.selectedTool.arg1Placeholder, text: $runner.arg1)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 12, design: .monospaced))
+                            .foregroundStyle(t.textPrimary)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 7)
+                            .background(t.bgSurface)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
+                            .cornerRadius(8)
+                            .onSubmit { runner.runCurrentTool() }
+                    } else {
+                        TextEditor(text: $runner.arg1)
+                            .font(.system(size: 12, design: .monospaced))
+                            .scrollContentBackground(.hidden)
+                            .padding(6)
+                            .background(t.bgSurface)
+                            .foregroundStyle(t.textPrimary)
+                            .frame(minHeight: 48, maxHeight: 82)
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(t.border, lineWidth: 1))
+                            .cornerRadius(8)
+                    }
                 }
 
                 if let a2Label = runner.selectedTool.arg2Label {
@@ -7284,22 +7312,6 @@ struct ContentView: View {
                     }
 
                     Spacer()
-                    Button("Bin") { runner.showWorkbenchSheet = true }
-                        .font(.caption)
-                    Button("Plugins") {
-                        runner.reloadPlugins()
-                        runner.showPluginsSheet = true
-                    }
-                    .font(.caption)
-                                        Button("DAGs") { runner.showDAGSheet = true }
-                        .font(.caption)
-                    Button("Vault") { runner.saveCurrentOutputToVault() }
-                        .font(.caption)
-                                        Button("Ledger (\(runner.ledgerEntries.count))") {
-                        runner.reloadLedger()
-                        runner.showLedgerSheet = true
-                    }
-                    .font(.caption)
                     Button("Save…") { runner.saveOutputToFile() }
                         .font(.caption)
                     Button("Copy") {
@@ -7514,7 +7526,7 @@ struct ZeroPhoenixApp: App {
                     .keyboardShortcut(",", modifiers: .command)
             }
 
-            CommandMenu("View") {
+            CommandGroup(after: .toolbar) {
                 Section("Workspaces") {
                     Button("All Subsystems") { runner.setWorkspacePlane(.all) }
                         .keyboardShortcut("1", modifiers: .command)

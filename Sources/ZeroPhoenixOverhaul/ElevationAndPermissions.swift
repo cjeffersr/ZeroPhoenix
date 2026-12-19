@@ -13,6 +13,8 @@ public enum ZpxTCCRequirement: String, Codable, Sendable, CaseIterable {
     case localNetwork = "local_network"
     case bluetooth = "bluetooth"
     case automation = "automation"
+    case developerTools = "developer_tools"
+    case accessibility = "accessibility"
 
     public var displayName: String {
         switch self {
@@ -21,6 +23,8 @@ public enum ZpxTCCRequirement: String, Codable, Sendable, CaseIterable {
         case .localNetwork: return "Local Network"
         case .bluetooth: return "Bluetooth"
         case .automation: return "Automation"
+        case .developerTools: return "Developer Tools"
+        case .accessibility: return "Accessibility"
         }
     }
 
@@ -36,6 +40,10 @@ public enum ZpxTCCRequirement: String, Codable, Sendable, CaseIterable {
             return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Bluetooth")
         case .automation:
             return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")
+        case .developerTools:
+            return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_DevTools")
+        case .accessibility:
+            return URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
         }
     }
 }
