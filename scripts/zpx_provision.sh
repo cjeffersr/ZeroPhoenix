@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# ZeroPhoenix v3.0 Standalone Dependency Provisioner
-# Usage:
-#   bash scripts/zpx_provision.sh              # install Brewfile + Python venv + live audit
-#   bash scripts/zpx_provision.sh --check-only # audit only, no installs
+# ZeroPhoenix v3.0 Fast Standalone Dependency Provisioner (Skips already-installed tools)
+export PATH="/opt/homebrew/bin:/opt/homebrew/opt/llvm/bin:/usr/local/bin:${PATH}"
+export HOMEBREW_NO_AUTO_UPDATE=1
+export HOMEBREW_NO_INSTALL_CLEANUP=1
 
-export PATH="/opt/homebrew/bin:/usr/local/bin:${PATH}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BREWFILE="${ROOT_DIR}/Brewfile.zerophoenix"
 VENV_DIR="${ROOT_DIR}/.venv"
 REPORT_OUT="${ROOT_DIR}/catalog/live_readiness_report.json"
 
@@ -17,29 +15,37 @@ if [[ "${1:-}" == "--check-only" ]]; then
   CHECK_ONLY="1"
 fi
 
+# Pairs of "binary_to_check:brew_formula"
+PACKAGES=(
+  "apktool:apktool"
+  "binwalk:binwalk"
+  "gitleaks:gitleaks"
+  "gpg:gnupg"
+  "nmap:nmap"
+  "protoc:protobuf"
+  "scrcpy:scrcpy"
+  "syft:syft"
+  "yara:yara"
+  "tshark:wireshark"
+  "llvm-objdump:llvm"
+)
+
 if [[ "${CHECK_ONLY}" == "0" ]]; then
   if ! command -v brew >/dev/null 2>&1; then
-    echo "ERROR: Homebrew is not installed. Install from https://brew.sh first." >&2
+    echo "ERROR: Homebrew is not installed." >&2
     exit 1
   fi
-  echo "==> Installing standalone CLI dependencies from ${BREWFILE}..."
-  brew bundle --file="${BREWFILE}"
 
-  PYTHON_BIN="$(command -v python3.12 || command -v python3)"
-  if [[ ! -d "${VENV_DIR}" ]]; then
-    echo "==> Creating isolated Python venv at ${VENV_DIR}..."
-    "${PYTHON_BIN}" -m venv "${VENV_DIR}"
-  fi
-  echo "==> Updating ZeroPhoenix Python venv packages..."
-  "${VENV_DIR}/bin/pip" install --upgrade pip wheel setuptools
-  "${VENV_DIR}/bin/pip" install \
-    pymobiledevice3 \
-    pyelftools \
-    construct \
-    cryptography \
-    protobuf \
-    yara-python \
-    lief || true
+  for entry in "${PACKAGES[@]}"; do
+    bin="${entry%%:*}"
+    formula="${entry##*:}"
+    if command -v "${bin}" >/dev/null 2>&1; then
+      echo "  [OK] Already installed: ${bin}"
+    else
+      echo "==> Installing ${formula} (for ${bin})..."
+      brew install "${formula}" || echo "  [WARN] Failed to install ${formula}; continuing..."
+    fi
+  done
 fi
 
 echo "==> Running live pack readiness verification..."
